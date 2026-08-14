@@ -14,6 +14,10 @@ vi.mock("next/navigation", () => ({
   redirect: (path: string) => redirect(path),
 }));
 
+vi.mock("@/components/record/record-screen", () => ({
+  RecordScreen: () => <div data-testid="record-screen" />,
+}));
+
 import RecordPage from "./page";
 
 describe("/record", () => {
@@ -28,19 +32,12 @@ describe("/record", () => {
     expect(redirect).toHaveBeenCalledWith("/sign-up");
   });
 
-  it("renders the placeholder and a sign-out control for a signed-in user", async () => {
+  it("renders the record screen for a signed-in user", async () => {
     getCurrentUser.mockResolvedValue({ id: "user-1", email: "n@example.com" });
 
     render(await RecordPage());
 
-    expect(
-      screen.getByRole("heading", { name: /record screen coming soon/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/n@example\.com/)).toBeInTheDocument();
+    expect(screen.getByTestId("record-screen")).toBeInTheDocument();
     expect(redirect).not.toHaveBeenCalled();
-
-    const signOut = screen.getByRole("button", { name: /sign out/i });
-    expect(signOut).toBeInTheDocument();
-    expect(signOut.closest("form")).toHaveAttribute("action", "/auth/signout");
   });
 });
