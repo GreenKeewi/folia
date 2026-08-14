@@ -4,6 +4,12 @@ You talk, Folia writes — structuring your voice into clean notes, summaries,
 to-dos, formulas, and diagrams as you speak, then lets you search, replay,
 edit, and study everything you've ever recorded.
 
+> **Proprietary Software** — Copyright © 2026 Théodore Beaupré, operating as ISO NORD CA. All rights reserved.
+> This repository is source-available for viewing and evaluation only. It is **not open source**.
+> No permission is granted to use, copy, modify, distribute, deploy, sell, or train AI models on this code
+> except where expressly authorized in writing by ISO NORD CA.
+> Commercial and other licensing requests: info@theo-picture.com — full terms in [LICENSE.md](LICENSE.md).
+
 ## Stack
 - Vanilla HTML/CSS/JS — zero dependencies, zero backend
 - Web Speech API (live transcription) — Chrome/Edge required for mic input
