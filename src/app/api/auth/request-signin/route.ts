@@ -1,13 +1,10 @@
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { trustedSiteUrl } from "@/lib/auth/routes";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const NOT_INVITED_MESSAGE =
   "That email doesn't have an invite yet. Join the waitlist and we'll be in touch.";
-
-function siteUrl(request: Request): string {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
-}
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -65,7 +62,7 @@ export async function POST(request: Request) {
     email: normalizedEmail,
     options: {
       shouldCreateUser: true,
-      emailRedirectTo: `${siteUrl(request)}/auth/callback`,
+      emailRedirectTo: `${trustedSiteUrl()}/auth/callback`,
     },
   });
 

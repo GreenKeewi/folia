@@ -1,5 +1,26 @@
 export const SIGN_IN_PATH = "/sign-up";
 
+/**
+ * The app's canonical origin, used for any redirect URL that leaves the
+ * server (emailed magic links, post-auth redirects). Deliberately NOT
+ * derived from the incoming request's Host header — that header is
+ * client-controlled and using it here would let an attacker redirect a
+ * victim's magic-link email or post-auth redirect to an attacker-controlled
+ * domain (host header injection / open redirect).
+ */
+export function trustedSiteUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "NEXT_PUBLIC_SITE_URL must be set in production for auth redirects.",
+    );
+  }
+  return "http://localhost:3000";
+}
+
 // Phase 5 will make this the /notes gallery once it exists.
 export const POST_LOGIN_PATH = "/record";
 
