@@ -1,29 +1,36 @@
-# Folia — real-time AI voice notes
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-You talk, Folia writes — structuring your voice into clean notes, summaries,
-to-dos, formulas, and diagrams as you speak, then lets you search, replay,
-edit, and study everything you've ever recorded.
+## Getting Started
 
-> **Proprietary Software** — Copyright © 2026 Théodore Beaupré, operating as ISO NORD CA. All rights reserved.
-> This repository is source-available for viewing and evaluation only. It is **not open source**.
-> No permission is granted to use, copy, modify, distribute, deploy, sell, or train AI models on this code
-> except where expressly authorized in writing by ISO NORD CA.
-> Commercial and other licensing requests: info@theo-picture.com — full terms in [LICENSE.md](LICENSE.md).
+First, run the development server:
 
-## Stack
-- Vanilla HTML/CSS/JS — zero dependencies, zero backend
-- Web Speech API (live transcription) — Chrome/Edge required for mic input
-- Web Audio API (real waveform)
-- localStorage (persistence)
-- Client-side heuristics for structuring (to-dos, formulas, steps, definitions, tags)
+```bash
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
+```
 
-## Dev
-Open `index.html` in a browser. That's it.
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-## Security
-- Strict CSP with no `unsafe-inline` (`vercel.json`)
-- Full localStorage sanitization before rendering (`sanitizeNote`/`sanitizeBlock` in `app.js`)
-- Headers: HSTS preload, X-Frame-Options DENY, nosniff, Referrer-Policy no-referrer, locked-down Permissions-Policy
+You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-## Deployment
-Vercel (static). Push to `main` = automatic deploy.
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Learn More
+
+To learn more about Next.js, take a look at the following resources:
+
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+
+## Deploy on Vercel
+
+The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+
+Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
