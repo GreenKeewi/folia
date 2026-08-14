@@ -1,8 +1,8 @@
 "use strict";
 /* =============================================================
-   Folia — prototype du core loop
-   Parle → transcript Lora, to-dos, formules, diagrammes,
-   résumé live, tags, flashcards. 100 % local, zéro API.
+   Folia — core loop prototype
+   Speak → Lora-serif transcript, to-dos, formulas, diagrams,
+   live summary, tags, flashcards. 100% local, zero APIs.
    ============================================================= */
 
 const $ = s => document.querySelector(s);
@@ -17,17 +17,17 @@ const blocksEl=$('#blocks'), interimEl=$('#interim'), canvasEl=$('#canvas'),
 const LS_KEY='folia_notes_v1';
 let notes=[];
 
-let cur=null;                 // note en cours
+let cur=null;                 // note in progress
 let mode='idle';              // idle | recording | finalizing | done
-let lang='fr-CA';
+let lang='en-US';
 let recog=null, stream=null, recorder=null, audioChunks=[], audioBlob=null;
 let t0=0, elapsed=0, timerInt=null, raf=null;
 let analyser=null, freqData=null;
 let demoAbort=false, recogGuard=false;
 
-/* ---------- hardening : validation des notes au chargement ----------
-   Le localStorage est modifiable par l'utilisateur : on ne fait jamais
-   confiance à sa shape. Tout est coercé, tout champ inconnu est droppé. */
+/* ---------- hardening: validate notes on load ----------
+   localStorage is user-modifiable: never trust its shape.
+   Everything is coerced, unknown fields are dropped. */
 const BLOCK_TYPES=new Set(['transcript','todo','formula','step','audio']);
 function sanitizeBlock(b){
   if(!b||typeof b!=='object'||!BLOCK_TYPES.has(b.type)) return null;
@@ -60,7 +60,7 @@ function loadNotes(){
   return raw.slice(0,200).map(sanitizeNote).filter(Boolean);
 }
 
-/* ---------- utilitaires ---------- */
+/* ---------- utilities ---------- */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cap=s=>s? s.charAt(0).toUpperCase()+s.slice(1):s;
@@ -68,29 +68,29 @@ function showToast(msg){ toastEl.textContent=msg; toastEl.classList.add('show');
   clearTimeout(showToast._t); showToast._t=setTimeout(()=>toastEl.classList.remove('show'),2600); }
 function timeAgo(ts){
   const m=Math.floor((Date.now()-ts)/60000);
-  if(m<1)return"à l'instant"; if(m<60)return`il y a ${m} min`;
-  const h=Math.floor(m/60); if(h<24)return`il y a ${h} h`;
-  return new Date(ts).toLocaleDateString('fr-CA',{day:'numeric',month:'short'});
+  if(m<1)return"just now"; if(m<60)return`${m} min ago`;
+  const h=Math.floor(m/60); if(h<24)return`${h} h ago`;
+  return new Date(ts).toLocaleDateString('en-US',{day:'numeric',month:'short'});
 }
 function fmt(sec){ sec=Math.floor(sec); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
 function autoscroll(){ const sc=$('#scroll'); sc.scrollTop=sc.scrollHeight; }
 
-/* ---------- heuristiques de structuration ---------- */
-const FILLERS=/^(ok|okok|alors|bon|ben|euh|hmm|donc|so|um|uh|well|anyway)\b[,\s]+/i;
-const TODO_RE=/\b(il faut que|il faut|je dois|on doit|faut que|j'ai à|todo|à faire|remember to|don't forget)\b/i;
-const TODO_STRIP=/^(il faut que|il faut|je dois|on doit|faut que|j'ai à|todo|à faire|remember to|don't forget)\s*(aussi|encore|également)?\s*/i;
-const SEQ_RE=/^(premièrement|premier|d'abord|ensuite|puis|après ça|enfin|alors|first|then|next|secondly)\b[,\s]*/i;
-const STOPWORDS=new Set(('le la les l un une des de du d au aux et ou mais donc car ne pas plus je tu il elle on nous vous ils elles ce cet cette ces son sa ses leur leurs mon ma mes ton ta tes notre votre avec sans sous sur dans par pour chez vers en y a ai es est sont était sera faut dois doit aussi alors autre affaire chose très trop tout toute tous toutes comme quand si que qui quoi dont où ici là ça cest sait fait parle dire vite lentement ok bref enfin finalement exemple genre').split(' '));
+/* ---------- structuring heuristics ---------- */
+const FILLERS=/^(ok|ok so|so|alright|well|um|uh|hmm|anyway|right)\b[,\s]+/i;
+const TODO_RE=/\b(I\s+(?:also\s+|still\s+)?(?:need to|have to|must|should|gotta)|we\s+(?:also\s+)?(?:need to|have to)|todo|remember to|don't forget to)\b/i;
+const TODO_STRIP=/^(I\s+(?:also\s+|still\s+)?(?:need to|have to|must|should|gotta)|we\s+(?:also\s+)?(?:need to|have to)|todo|remember to|don't forget to)\s*/i;
+const SEQ_RE=/^(first|firstly|second|secondly|then|next|after that|lastly|finally)\b[,\s]*/i;
+const STOPWORDS=new Set(('the a an and or but so of to in on at for with without from by is are was were be been being am do does did have has had i you he she it we they this that these those my your his her its our their there here what which who when where why how not no yes very really just also too more most some any all each every other another such own same than then once about into over under again further because as if while during before after above below up down out off only own same thing things stuff get got make made take took go went come came say said said know known think thought want wanted like okay ok yeah yep well now what how all any big small good great new old long short own sure kind sort lot bit way time day week month year').split(' '));
 
 function cleanFillers(s){ let prev; do{ prev=s; s=s.replace(FILLERS,''); }while(s!==prev); return s.trim(); }
 function splitSentences(t){ if(t.split) try{ return t.split(/(?<=[.!?])\s+/).filter(x=>x.trim()); }catch(e){} return [t]; }
 
 function detectFormula(text){
-  const m=/\b([a-zA-Z])\s+(?:égale|egale|equals)\s+([^,.;]+)/i.exec(text);
+  const m=/\b([a-zA-Z])\s+(?:equals|is equal to)\s+([^,.;]+)/i.exec(text);
   if(!m) return null;
   let left=m[1], right=m[2]
-    .replace(/\bdivisé par\b/gi,'÷').replace(/\bfois\b/gi,'×')
-    .replace(/\bplus\b/gi,'+').replace(/\bmoins\b/gi,'−')
+    .replace(/\bdivided by\b/gi,'÷').replace(/\btimes\b/gi,'×')
+    .replace(/\bplus\b/gi,'+').replace(/\bminus\b/gi,'−')
     .replace(/(\d)\s+([a-zA-Z])\b/g,'$1$2')
     .replace(/([a-zA-Z])\s+(\d)/g,'$1$2')
     .replace(/\s*([+×÷−])\s*/g,' $1 ')
@@ -112,16 +112,16 @@ function detectStep(text){
   return {type:'step', text:cap(rest)};
 }
 function detectDef(text){
-  const m=/^([A-ZÀ-Ÿa-zà-ÿ][A-Za-zÀ-ÿ' -]{1,38}?)\s+(?:est|sont)\s+(.{8,})[.]?$/.exec(text.replace(/[.]$/,''));
+  const m=/^([A-Za-z][A-Za-z' -]{1,38}?)\s+(?:is|are)\s+(.{8,})[.]?$/.exec(text.replace(/[.]$/,''));
   if(!m) return null;
   const subject=m[1].trim(), words=subject.split(/\s+/);
   if(words.length>4) return null;
-  if(/^(pour|dans|sur|avec|en|parce|si|quand|mais|et|ou)\b/i.test(subject)) return null;
-  return {q:`Qu'est-ce que ${subject.toLowerCase()} ?`, a:cap(text.replace(/[.]$/,''))+'.'};
+  if(/^(for|in|on|with|because|if|when|but|and|or|so|since|after|before|that|this|it)\b/i.test(subject)) return null;
+  return {q:`What is ${subject.toLowerCase()}?`, a:cap(text.replace(/[.]$/,''))+'.'};
 }
 function computeTags(sentences){
   const freq=new Map(), order=new Map();
-  sentences.join(' ').toLowerCase().match(/[a-zà-ÿ-]{4,}/g)?.forEach(w=>{
+  sentences.join(' ').toLowerCase().match(/[a-z-]{4,}/g)?.forEach(w=>{
     if(STOPWORDS.has(w))return;
     freq.set(w,(freq.get(w)||0)+1);
     if(!order.has(w)) order.set(w,order.size);
@@ -136,7 +136,7 @@ function computeSummary(sentences){
   return out;
 }
 
-/* ---------- rendu des blocs ---------- */
+/* ---------- block rendering ---------- */
 function mountBlock(b){
   const d=document.createElement('div');
   if(b.type==='transcript'){
@@ -145,37 +145,36 @@ function mountBlock(b){
     d.addEventListener('blur',()=>{ b.text=d.textContent; persistMeta(); });
   }
   else if(b.type==='todo'){
-    d.className='block b-todo'; d.dataset.bid=cur.blocks.indexOf(b);
+    d.className='block b-todo';
     const wrap=cur.blocks.filter(x=>x.type==='todo');
-    d.innerHTML=`<div class="todo-label">À faire</div>` + wrap.map((t,i)=>`
+    d.innerHTML=`<div class="todo-label">To-do</div>` + wrap.map((t,i)=>`
       <div class="todo-item"><input type="checkbox" id="td${i}" ${t.done?'checked':''}><label for="td${i}">${esc(t.text)}</label></div>`).join('');
     d.querySelectorAll('input').forEach((inp,i)=>{
       inp.addEventListener('change',()=>{ wrap[i].done=inp.checked; persistMeta(); });
     });
-    // remplace l'ancien bloc todo s'il existe
     const old=blocksEl.querySelector('.b-todo'); if(old) old.remove();
   }
   else if(b.type==='formula'){
     d.className='block b-formula';
-    d.innerHTML=`<div class="f-label">Formule détectée</div><div class="f-eq">${esc(b.formula)}</div><div class="f-cap">« ${esc(b.caption)} »</div>`;
+    d.innerHTML=`<div class="f-label">Detected formula</div><div class="f-eq">${esc(b.formula)}</div><div class="f-cap">"${esc(b.caption)}"</div>`;
   }
   else if(b.type==='step'){
     d.className='block b-diagram';
     const steps=cur.blocks.filter(x=>x.type==='step');
-    d.innerHTML=`<div class="d-label">Processus</div><div class="d-flow">`+
+    d.innerHTML=`<div class="d-label">Process</div><div class="d-flow">`+
       steps.map((s,i)=>`<div class="d-step"><span class="n">${i+1}</span>${esc(s.text)}</div>`)
            .join(`<span class="d-arrow">→</span>`)+`</div>`;
     const old=blocksEl.querySelector('.b-diagram'); if(old) old.remove();
   }
   else if(b.type==='audio'){
     d.className='block b-audio';
-    d.innerHTML=`<span class="a-label">Rejouer</span><audio controls src="${b.url}"></audio>`;
+    d.innerHTML=`<span class="a-label">Replay</span><audio controls src="${b.url}"></audio>`;
   }
   blocksEl.appendChild(d);
   autoscroll();
 }
 
-/* ---------- pipeline phrase par phrase ---------- */
+/* ---------- per-sentence pipeline ---------- */
 function handleSentence(raw){
   const text=cleanFillers(raw.trim());
   if(!text) return;
@@ -200,7 +199,7 @@ function refreshPanel(){
   tagsEl.innerHTML=cur.tags.map(t=>`<span>${esc(t)}</span>`).join('');
 }
 
-/* ---------- cycle de vie ---------- */
+/* ---------- lifecycle ---------- */
 function resetCanvas(){
   cur=null; mode='idle'; demoAbort=true;
   blocksEl.innerHTML=''; interimEl.textContent='';
@@ -219,8 +218,8 @@ function beginNote(){
        blocks:[], sentences:[], tags:[], summary:'', defs:[], words:0};
   audioBlob=null; audioChunks=[];
   emptyEl.hidden=true; noteHead.hidden=false;
-  titleEl.textContent='Écoute…'; titleEl.classList.add('listening');
-  metaEl.innerHTML=`${new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'})}`;
+  titleEl.textContent='Listening…'; titleEl.classList.add('listening');
+  metaEl.innerHTML=`${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}`;
   blocksEl.innerHTML=''; interimEl.textContent='';
   summaryEl.textContent=''; tagsEl.innerHTML=''; studySection.hidden=true; fcEl.innerHTML='';
   mode='recording';
@@ -230,27 +229,27 @@ function beginNote(){
 
 function setRecUI(on){
   recordBtn.classList.toggle('rec',on);
-  recordBtn.title=on?'Arrêter (Échap)':'Enregistrer (R)';
+  recordBtn.title=on?'Stop (Esc)':'Record (R)';
   waveCv.classList.toggle('on',on);
   timerEl.classList.toggle('on',on);
   if(on){ t0=Date.now(); timerInt=setInterval(()=>{ elapsed=(Date.now()-t0)/1000; timerEl.textContent=fmt(elapsed); },500); startWave(); }
   else{ clearInterval(timerInt); stopWave(); }
 }
 
-/* ---------- démo ---------- */
+/* ---------- demo ---------- */
 const DEMO=[
- "Ok, révision pour l'examen de science de demain.",
- "La cellule est l'unité de base de la vie.",
- "La mitochondrie est la centrale énergétique de la cellule.",
- "Pour la respiration cellulaire, c'est un processus en quatre étapes.",
- "Premièrement, le glucose entre dans la cellule.",
- "Ensuite, il est décomposé dans le cytoplasme.",
- "Puis, les mitochondries transforment ça en énergie, en ATP.",
- "Enfin, la cellule rejette du dioxyde de carbone.",
- "Autre affaire, en math la pente d'une droite : y égale 2 x plus 3, donc une pente de 2.",
- "Il faut que je révise le chapitre 4 ce soir.",
- "Je dois aussi faire les exercices 12 à 18.",
- "Bref, l'examen compte pour 30 points et les formules sont fournies."
+ "OK, reviewing for tomorrow's science exam.",
+ "The cell is the basic unit of life.",
+ "The mitochondrion is the powerhouse of the cell.",
+ "Cellular respiration is a four-step process.",
+ "First, glucose enters the cell.",
+ "Then, it gets broken down in the cytoplasm.",
+ "Next, the mitochondria convert that into energy, into ATP.",
+ "Finally, the cell releases carbon dioxide.",
+ "Different topic, in math the slope of a line: y equals 2 x plus 3, so a slope of 2.",
+ "I need to review chapter 4 tonight.",
+ "I also have to do exercises 12 through 18.",
+ "In short, the exam is worth 30 points and formula sheets are provided."
 ];
 async function runDemo(){
   demoAbort=false;
@@ -272,14 +271,14 @@ async function runDemo(){
   if(!demoAbort) stopRecording();
 }
 
-/* ---------- micro réel ---------- */
+/* ---------- live microphone ---------- */
 async function startLive(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){ showToast("Ton navigateur ne supporte pas la reconnaissance vocale — essaie Chrome, ou joue la démo."); return; }
+  if(!SR){ showToast("Your browser doesn't support speech recognition — try Chrome, or play the demo."); return; }
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
-  catch(e){ showToast("Micro indisponible — joue la note démo pour voir l'expérience."); return; }
+  catch(e){ showToast("Microphone unavailable — play the demo note to see the experience."); return; }
 
-  // waveform réelle
+  // real waveform
   try{
     const actx=new (window.AudioContext||window.webkitAudioContext)();
     const src=actx.createMediaStreamSource(stream);
@@ -287,7 +286,7 @@ async function startLive(){
     src.connect(analyser); freqData=new Uint8Array(analyser.frequencyBinCount);
   }catch(e){ analyser=null; }
 
-  // audio pour « rejouer »
+  // audio for replay
   try{
     recorder=new MediaRecorder(stream);
     recorder.ondataavailable=e=>audioChunks.push(e.data);
@@ -308,63 +307,57 @@ async function startLive(){
     }
     interimEl.textContent=interim; autoscroll();
   };
-  recog.onerror=e=>{ if(e.error==='not-allowed'){ showToast("Accès micro refusé — joue la démo."); stopRecording(); } };
+  recog.onerror=e=>{ if(e.error==='not-allowed'){ showToast("Microphone access denied — play the demo."); stopRecording(); } };
   recog.onend=()=>{ if(mode==='recording' && !recogGuard){ try{recog.start();}catch(_){}} };
-  try{ recog.start(); }catch(e){ showToast("Impossible de démarrer l'écoute."); stopRecording(); }
+  try{ recog.start(); }catch(e){ showToast("Could not start listening."); stopRecording(); }
 }
 
 function stopRecording(){
   if(mode!=='recording') return;
   demoAbort=true;
   elapsed=elapsed|| (Date.now()-t0)/1000;
-  // stop reconnaissance
   recogGuard=true;
   if(recog){ try{recog.stop();}catch(_){ } recog=null; }
-  // stop audio
   if(recorder && recorder.state!=='inactive'){ const r=recorder; setTimeout(()=>{try{r.stop();}catch(_){}} ,50); }
   if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
   interimEl.textContent='';
   finalize();
 }
 
-/* ---------- passe de nettoyage ---------- */
+/* ---------- cleanup pass ---------- */
 function finalize(){
   mode='finalizing';
   recorderEl.classList.remove('recording');
   setRecUI(false);
   const ov=document.createElement('div');
   ov.id='finalOverlay';
-  ov.innerHTML=`<div class="inner"><div class="spin"></div><p>Nettoyage de la transcription…</p></div>`;
+  ov.innerHTML=`<div class="inner"><div class="spin"></div><p>Cleaning up the transcription…</p></div>`;
   $('#main').appendChild(ov);
 
   setTimeout(()=>{
     ov.remove();
     cur.duration=elapsed;
-    // titre IA (heuristique : top tags)
     cur.title = cur.tags.length>=2 ? `${cap(cur.tags[0])} — ${cap(cur.tags[1])}`
               : cur.tags.length===1 ? cap(cur.tags[0])
-              : cap(cur.sentences[0]?.split(/\s+/).slice(0,5).join(' ')||'Note vocale');
+              : cap(cur.sentences[0]?.split(/\s+/).slice(0,5).join(' ')||'Voice note');
     titleEl.textContent=cur.title; titleEl.classList.remove('listening');
-    metaEl.innerHTML=`<span>${new Date(cur.ts).toLocaleDateString('fr-CA',{day:'numeric',month:'short'})}</span><span>·</span><span>${fmt(cur.duration)}</span><span>·</span><span>${cur.words} mots</span>`;
+    metaEl.innerHTML=`<span>${new Date(cur.ts).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><span>·</span><span>${fmt(cur.duration)}</span><span>·</span><span>${cur.words} words</span>`;
 
-    // blocs read-only éditables
     blocksEl.querySelectorAll('.b-transcript').forEach(p=>p.dataset.editable='1');
 
-    // rejouer (session seulement)
     if(audioBlob){
       const url=URL.createObjectURL(audioBlob);
       cur.blocks.push({type:'audio', url});
       mountBlock(cur.blocks[cur.blocks.length-1]);
     }
 
-    // flashcards si contenu éducatif
     if(cur.defs.length){
       studySection.hidden=false;
       fcEl.innerHTML='';
       cur.defs.forEach(d=>{
         const b=document.createElement('button');
         b.className='fc';
-        b.innerHTML=`<div class="q">${esc(d.q)}</div><div class="a">${esc(d.a)}</div><div class="hint">clique pour révéler</div>`;
+        b.innerHTML=`<div class="q">${esc(d.q)}</div><div class="a">${esc(d.a)}</div><div class="hint">tap to reveal</div>`;
         b.addEventListener('click',()=>b.classList.toggle('flip'));
         fcEl.appendChild(b);
       });
@@ -372,11 +365,11 @@ function finalize(){
 
     saveNote();
     mode='done';
-    showToast('Note enregistrée ✓');
+    showToast('Note saved ✓');
   },1500);
 }
 
-/* ---------- persistance ---------- */
+/* ---------- persistence ---------- */
 function persistMeta(){
   if(!cur||!cur.saved) return;
   const i=notes.findIndex(n=>n.id===cur.id);
@@ -406,9 +399,9 @@ function renderRecents(){
       d.className='recent'+(cur&&cur.id===n.id?' active':'');
       const safeWords=Number(n.words)||0;
       d.innerHTML=`<h3>${esc(n.title||'Note')}</h3>
-        <div class="meta">${timeAgo(n.ts)} · ${safeWords} mots</div>
+        <div class="meta">${timeAgo(n.ts)} · ${safeWords} words</div>
         <div class="rtags">${(n.tags||[]).slice(0,3).map(t=>`<span>${esc(t)}</span>`).join('')}</div>
-        <button class="del" title="Supprimer">×</button>`;
+        <button class="del" title="Delete">×</button>`;
       d.addEventListener('click',()=>openNote(n.id));
       d.querySelector('.del').addEventListener('click',e=>{
         e.stopPropagation();
@@ -416,7 +409,7 @@ function renderRecents(){
         try{localStorage.setItem(LS_KEY,JSON.stringify(notes));}catch(_){}
         renderRecents();
         if(cur&&cur.id===n.id) resetCanvas();
-        showToast('Note supprimée');
+        showToast('Note deleted');
       });
       recentsEl.appendChild(d);
     });
@@ -425,11 +418,11 @@ function openNote(id){
   if(mode==='recording'||mode==='finalizing') stopRecording();
   const n=notes.find(x=>x.id===id); if(!n) return;
   demoAbort=true;
-  cur=Object.assign({},n,{saved:true});   // copie : l'audio ne survit pas au reload
+  cur=Object.assign({},n,{saved:true});
   mode='done';
   emptyEl.hidden=true; noteHead.hidden=false;
   titleEl.textContent=n.title; titleEl.classList.remove('listening');
-  metaEl.innerHTML=`<span>${new Date(n.ts).toLocaleDateString('fr-CA',{day:'numeric',month:'short'})}</span><span>·</span><span>${fmt(n.duration||0)}</span><span>·</span><span>${n.words||'?'} mots</span>`;
+  metaEl.innerHTML=`<span>${new Date(n.ts).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><span>·</span><span>${fmt(n.duration||0)}</span><span>·</span><span>${n.words||'?'} words</span>`;
   blocksEl.innerHTML=''; interimEl.textContent='';
   n.blocks.forEach(mountBlock);
   summaryEl.textContent=n.summary||''; tagsEl.innerHTML=(n.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('');
@@ -437,7 +430,7 @@ function openNote(id){
     studySection.hidden=false; fcEl.innerHTML='';
     n.defs.forEach(d2=>{
       const b=document.createElement('button'); b.className='fc';
-      b.innerHTML=`<div class="q">${esc(d2.q)}</div><div class="a">${esc(d2.a)}</div><div class="hint">clique pour révéler</div>`;
+      b.innerHTML=`<div class="q">${esc(d2.q)}</div><div class="a">${esc(d2.a)}</div><div class="hint">tap to reveal</div>`;
       b.addEventListener('click',()=>b.classList.toggle('flip'));
       fcEl.appendChild(b);
     });
@@ -468,7 +461,7 @@ function drawWave(){
   raf=requestAnimationFrame(drawWave);
 }
 
-/* ---------- événements ---------- */
+/* ---------- events ---------- */
 recordBtn.addEventListener('click',()=>{
   if(mode==='idle'||mode==='done') startLive();
   else if(mode==='recording') stopRecording();
@@ -477,7 +470,7 @@ $('#demoBtn').addEventListener('click',()=>{ if(mode==='idle'||mode==='done') ru
 $('#demoChip').addEventListener('click',()=>{ if(mode==='idle'||mode==='done') runDemo(); });
 $('#newNote').addEventListener('click',newNote);
 searchEl.addEventListener('input',renderRecents);
-langBtn.addEventListener('click',()=>{ lang = lang==='fr-CA'?'en-CA':'fr-CA'; langBtn.textContent=lang.slice(0,2).toUpperCase(); showToast(lang==='fr-CA'?'Reconnaissance : français':'Recognition: English'); });
+langBtn.addEventListener('click',()=>{ lang = lang==='en-US'?'fr-CA':'en-US'; langBtn.textContent=lang.slice(0,2).toUpperCase(); showToast(lang==='en-US'?'Recognition: English':'Reconnaissance : français'); });
 window.addEventListener('keydown',e=>{
   const tag=document.activeElement?.tagName;
   if(tag==='INPUT'||document.activeElement?.isContentEditable) return;

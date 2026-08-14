@@ -1,22 +1,23 @@
 # Folia — real-time AI voice notes
 
-Tu parles, Folia écrit : transcription live structurée en notes propres —
-to-dos, formules, diagrammes, résumés, tags et flashcards pendant que tu parles.
+You talk, Folia writes — structuring your voice into clean notes, summaries,
+to-dos, formulas, and diagrams as you speak, then lets you search, replay,
+edit, and study everything you've ever recorded.
 
 ## Stack
-- HTML/CSS/JS vanilla — zéro dépendance, zéro backend
-- Web Speech API (transcription live) — Chrome/Edge requis pour le micro
-- Web Audio API (waveform réelle)
-- localStorage (persistance)
-- Heuristiques côté client pour le structuring (to-dos, formules, étapes, définitions, tags)
+- Vanilla HTML/CSS/JS — zero dependencies, zero backend
+- Web Speech API (live transcription) — Chrome/Edge required for mic input
+- Web Audio API (real waveform)
+- localStorage (persistence)
+- Client-side heuristics for structuring (to-dos, formulas, steps, definitions, tags)
 
 ## Dev
-Ouvrir `index.html` dans un navigateur. C'est tout.
+Open `index.html` in a browser. That's it.
 
-## Sécurité
-- CSP stricte sans `unsafe-inline` (`vercel.json`)
-- Sanitization complète du localStorage avant rendu (`sanitizeNote`/`sanitizeBlock` dans `app.js`)
-- Headers : HSTS preload, X-Frame-Options DENY, nosniff, Referrer-Policy no-referrer, Permissions-Policy verrouillée
+## Security
+- Strict CSP with no `unsafe-inline` (`vercel.json`)
+- Full localStorage sanitization before rendering (`sanitizeNote`/`sanitizeBlock` in `app.js`)
+- Headers: HSTS preload, X-Frame-Options DENY, nosniff, Referrer-Policy no-referrer, locked-down Permissions-Policy
 
-## Déploiement
-Vercel (statique). Push sur `main` = déploiement auto.
+## Deployment
+Vercel (static). Push to `main` = automatic deploy.
