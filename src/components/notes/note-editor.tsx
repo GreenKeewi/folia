@@ -4,6 +4,12 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import type { NoteBlock, NoteDetail } from "@/lib/notes/types";
 import { AudioPlayer } from "./audio-player";
+import {
+  ChartRender,
+  LatexRender,
+  MermaidRender,
+  renderKatex,
+} from "@/components/record/blocks";
 import { AppHeader } from "@/components/app-header";
 import { IconArrowLeft, IconPlay } from "@/components/icons";
 
@@ -284,9 +290,9 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.formula}>
         {heading}
-        <pre className="mt-2 overflow-x-auto rounded-xl border border-stone-200/70 bg-canvas-raised p-4 text-sm text-stone-700">
-          {block.content.source}
-        </pre>
+        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+          <LatexRender html={renderKatex(block.content.source)} source={block.content.source} />
+        </div>
       </section>
     );
   }
@@ -295,9 +301,9 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.diagram}>
         {heading}
-        <pre className="mt-2 overflow-x-auto rounded-xl border border-stone-200/70 bg-canvas-raised p-4 text-xs text-stone-500">
-          {block.content.source}
-        </pre>
+        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+          <MermaidRender source={block.content.source} />
+        </div>
       </section>
     );
   }
@@ -306,13 +312,9 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.chart}>
         {heading}
-        <ul className="mt-2 space-y-1">
-          {block.content.points.map((point) => (
-            <li key={point.label} className="text-sm text-stone-700">
-              {point.label}: {point.value}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+          <ChartRender points={block.content.points} />
+        </div>
       </section>
     );
   }

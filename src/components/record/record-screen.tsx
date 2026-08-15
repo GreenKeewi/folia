@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { AppHeader } from "@/components/app-header";
 import { StructuredBlockView } from "./blocks";
 import { FinalizedNoteView } from "./finalized-note";
@@ -37,6 +38,68 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
   const isRecording = status === "recording";
   const hasContent = Boolean(transcript || partial || blocks.length);
 
+  /*
+   * Keep the newest line on screen while talking: as the transcript grows it
+   * pushes content below the fold, and the phrase being spoken right now is
+   * the one the speaker wants to see. Follows the tail unless the user wheels
+   * or drags away from the bottom to re-read — their scroll position wins
+   * over ours, and returning to the bottom resumes following.
+   *
+   * Intent is read from wheel/touch events rather than scroll events: our own
+   * smooth scrolls also fire scroll events, which would trip a naive
+   * "not at bottom → stop following" check mid-animation.
+   */
+  const tailRef = useRef<HTMLDivElement | null>(null);
+  const followTail = useRef(true);
+  const nearBottom = useRef(true);
+
+  useEffect(() => {
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY < 0) {
+        followTail.current = false; // scrolling up to re-read
+      } else if (nearBottom.current) {
+        followTail.current = true; // wheeled back down to the tail
+      }
+    };
+    let lastTouchY: number | null = null;
+    const onTouchStart = (event: TouchEvent) => {
+      lastTouchY = event.touches[0]?.clientY ?? null;
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      const y = event.touches[0]?.clientY;
+      if (lastTouchY !== null && y !== undefined) {
+        if (y > lastTouchY) followTail.current = false; // finger down = reading up
+        lastTouchY = y;
+      }
+    };
+    const onTouchEnd = () => {
+      if (nearBottom.current) followTail.current = true;
+    };
+    const onScroll = () => {
+      nearBottom.current =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 120;
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    const node = tailRef.current;
+    if (!node || !followTail.current) return;
+    node.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [transcript, partial, blocks.length, todos.length, summary]);
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-6 pb-40 pt-10 sm:pt-16">
       <AppHeader />
@@ -52,8 +115,35 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
 
       <div className="flex-1">
         {!hasContent && status === "idle" && (
-          <div className="mt-24 sm:mt-28">
-            <p className="text-center font-serif text-2xl italic text-stone-400">
+          <div className="folia-rise mt-24 sm:mt-28">
+            <div
+              aria-hidden
+              className="mx-auto flex h-16 items-center justify-center gap-[3px]"
+            >
+              {Array.from({ length: 24 }, (_, i) => (
+                <span
+                  key={i}
+                  className="w-[3px] rounded-full bg-sage-400/60"
+                  style={{
+                    // toFixed keeps the string byte-identical server/client:
+                    // V8's sin() can differ in the last ULP between Node and
+                    // Chrome, and React flags any style string mismatch.
+                    height: `${(18 + 70 * Math.abs(Math.sin(i * 0.55))).toFixed(2)}%`,
+                    /*
+                     * Longhands, not the `animation` shorthand: a var() inside
+                     * an inline shorthand fails to serialize at hydration and
+                     * React flags the tree as mismatched.
+                     */
+                    animationName: "folia-breathe",
+                    animationDuration: "1.3s",
+                    animationTimingFunction: "var(--ease-in-out-strong)",
+                    animationDelay: `${i * 60}ms`,
+                    animationIterationCount: "infinite",
+                  }}
+                />
+              ))}
+            </div>
+            <p className="mt-8 text-center font-serif text-2xl italic text-stone-400">
               Press record and start talking.
             </p>
             <p className="mt-3 text-center text-sm text-stone-400/80">
@@ -108,7 +198,12 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
             <h2 id="transcript-heading" className="sr-only">
               Transcript
             </h2>
-            <p className="font-note text-lg leading-[1.85] text-stone-800">
+            {/* polite live region: the interim phrase is what a screen reader
+                user wants spoken back as it settles, without interrupting. */}
+            <p
+              aria-live="polite"
+              className="font-note text-lg leading-[1.85] text-stone-800"
+            >
               {transcript}
               {partial && (
                 <span data-testid="partial-transcript" className="text-stone-400">
@@ -122,7 +217,9 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
         )}
 
         {blocks.map((block) => (
-          <StructuredBlockView key={block.id} block={block} />
+          <div key={block.id} className="folia-rise">
+            <StructuredBlockView block={block} />
+          </div>
         ))}
 
         <FinalizedNoteView
@@ -131,6 +228,10 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
           error={finalizeError}
           onRetry={session.retryFinalize}
         />
+
+        {/* Auto-scroll target: sits after the newest content so the live
+            phrase stays in view. */}
+        <div ref={tailRef} aria-hidden className="h-px" />
 
         {finalizeStatus === "done" && (
           <div className="mt-6" aria-live="polite">
@@ -176,7 +277,10 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
         )}
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-canvas via-canvas to-transparent pb-10 pt-8">
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-canvas via-canvas to-transparent pt-8"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 2.5rem)" }}
+      >
         <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-3 px-6">
           {isRecording && <RecordingTimer />}
           <Waveform levels={levels} active={isRecording} />

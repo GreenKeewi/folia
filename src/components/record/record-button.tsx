@@ -54,6 +54,12 @@ export function RecordButton({ status, onStart, onStop }: RecordButtonProps) {
             : "h-9 w-9 rounded-full bg-white/95 shadow-sm transition-transform duration-200 ease-out group-hover:scale-105"
         }
       />
+      {isBusy && (
+        <span
+          aria-hidden
+          className="absolute h-9 w-9 animate-spin rounded-full border-2 border-white/40 border-t-white"
+        />
+      )}
     </button>
   );
 }
