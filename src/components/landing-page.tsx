@@ -1,18 +1,27 @@
 import { WaitlistForm } from "@/components/waitlist-form";
 import { Logo } from "@/components/logo";
+import { Reveal } from "@/components/reveal";
 import { IconArrowRight, IconLeaf } from "@/components/icons";
 
 function Header() {
   return (
     <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-6">
       <Logo />
-      <a
-        href="#waitlist"
-        className="group inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-stone-600 transition-colors duration-200 ease-out hover:text-sage-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600"
-      >
-        Join the waitlist
-        <IconArrowRight className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
-      </a>
+      <div className="flex items-center gap-2 sm:gap-5">
+        <a
+          href="/sign-up"
+          className="inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium text-stone-600 transition-colors duration-200 ease-out hover:text-sage-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600"
+        >
+          Log in
+        </a>
+        <a
+          href="#waitlist"
+          className="group inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-stone-600 transition-colors duration-200 ease-out hover:text-sage-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600"
+        >
+          Join the waitlist
+          <IconArrowRight className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
+        </a>
+      </div>
     </header>
   );
 }
@@ -111,13 +120,14 @@ const LOOP = [
 
 function HowItWorks() {
   return (
-    <section className="mx-auto w-full max-w-5xl px-6 py-20">
-      <h2 className="font-serif text-3xl text-stone-900 sm:text-4xl">
-        One loop, start to finish
-      </h2>
-      <ol className="mt-10 grid gap-10 sm:grid-cols-3 sm:gap-6">
-        {LOOP.map((step, index) => (
-          <li key={step.title} className="relative">
+    <Reveal>
+      <section className="mx-auto w-full max-w-5xl px-6 py-20">
+        <h2 className="font-serif text-3xl text-stone-900 sm:text-4xl">
+          One loop, start to finish
+        </h2>
+        <ol className="folia-stagger mt-10 grid gap-10 sm:grid-cols-3 sm:gap-6">
+          {LOOP.map((step, index) => (
+            <li key={step.title} className="relative">
             {index < LOOP.length - 1 && (
               <span
                 aria-hidden
@@ -136,9 +146,10 @@ function HowItWorks() {
               {step.body}
             </p>
           </li>
-        ))}
-      </ol>
-    </section>
+          ))}
+        </ol>
+      </section>
+    </Reveal>
   );
 }
 
@@ -152,7 +163,7 @@ function ShowcaseCard({
   children: React.ReactNode;
 }) {
   return (
-    <figure className="flex flex-col rounded-2xl border border-stone-200/80 bg-canvas-raised p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_24px_-16px_rgba(28,25,23,0.12)]">
+    <figure className="flex flex-col rounded-2xl border border-stone-200/80 bg-canvas-raised p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_24px_-16px_rgba(28,25,23,0.12)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_16px_32px_-16px_rgba(28,25,23,0.18)]">
       <figcaption className="text-xs font-medium tracking-[0.14em] text-sage-700 uppercase">
         {label}
       </figcaption>
@@ -212,15 +223,16 @@ function TodoLine({ text }: { text: string }) {
 
 function Showcase() {
   return (
-    <section className="mx-auto w-full max-w-5xl px-6 py-20">
-      <h2 className="font-serif text-3xl text-stone-900 sm:text-4xl">
-        Notes that keep their shape
-      </h2>
-      <p className="mt-3 max-w-xl text-stone-600">
-        Say a formula and get a formula. Describe a process and get a diagram.
-      </p>
+    <Reveal>
+      <section className="mx-auto w-full max-w-5xl px-6 py-20">
+        <h2 className="font-serif text-3xl text-stone-900 sm:text-4xl">
+          Notes that keep their shape
+        </h2>
+        <p className="mt-3 max-w-xl text-stone-600">
+          Say a formula and get a formula. Describe a process and get a diagram.
+        </p>
 
-      <div className="mt-10 grid gap-6 md:grid-cols-3">
+        <div className="folia-stagger mt-10 grid gap-6 md:grid-cols-3">
         <ShowcaseCard
           label="Math"
           quote="…so the variance is the expectation of x minus mu, squared."
@@ -247,19 +259,21 @@ function Showcase() {
           </ul>
         </ShowcaseCard>
       </div>
-    </section>
+      </section>
+    </Reveal>
   );
 }
 
 function ClosingCta() {
   return (
-    <section className="relative overflow-hidden border-t border-stone-200/70">
+    <Reveal>
+      <section className="relative overflow-hidden border-t border-stone-200/70">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,var(--color-sage-50)_100%)]"
       />
       <div className="relative mx-auto max-w-2xl px-6 py-24 text-center">
-        <IconLeaf className="mx-auto h-5 w-5 text-sage-500" />
+        <IconLeaf className="folia-float mx-auto h-5 w-5 text-sage-500" />
         <h2 className="mt-4 font-serif text-4xl tracking-[-0.02em] text-stone-900 sm:text-5xl">
           Be there when it opens.
         </h2>
@@ -271,7 +285,8 @@ function ClosingCta() {
           <WaitlistForm />
         </div>
       </div>
-    </section>
+      </section>
+    </Reveal>
   );
 }
 

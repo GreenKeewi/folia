@@ -19,7 +19,14 @@
   --font-serif: var(--font-instrument-serif);
   --font-note: var(--font-lora);
 
-  /* Motion — custom curves, never the built-in easings. */
+  /*
+   * Motion — custom curves, never the built-in easings. The first two
+   * intentionally shadow Tailwind's defaults so every `ease-out` /
+   * `ease-in-out` utility in the app resolves to the same curves the
+   * authored keyframes use. One product, one feel.
+   */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -90,6 +97,17 @@ p {
 }
 
 /* ── Authored motion ───────────────────────────────────────────────── */
+/*
+ * The motion vocabulary, in one place:
+ *   folia-rise    — entrance. Content lifts 10px into place. 0.5s.
+ *   folia-pop     — state change worth noticing (success banners). 0.35s.
+ *   folia-fade    — in-place swap (inline edit appearing). 0.18s.
+ *   folia-float   — ambient idle motion, loops forever, tiny amplitude.
+ *   folia-breathe — waveform bars at rest/hover.
+ *   folia-draw    — SVG stroke draw, one shot.
+ *   folia-caret   — live transcript caret.
+ *   folia-pulse-ring — recording halo.
+ */
 
 @keyframes folia-rise {
   from {
@@ -116,6 +134,89 @@ p {
 
 .folia-rise-3 {
   animation-delay: 180ms;
+}
+
+/*
+ * Staggered entrances for lists and card grids: put folia-stagger on the
+ * parent and every child rises, 50ms apart, capped so long lists don't
+ * keep trickling in after half a second.
+ */
+.folia-stagger > * {
+  animation: folia-rise 0.5s var(--ease-out-expo) both;
+}
+
+.folia-stagger > *:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.folia-stagger > *:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.folia-stagger > *:nth-child(4) {
+  animation-delay: 150ms;
+}
+
+.folia-stagger > *:nth-child(5) {
+  animation-delay: 200ms;
+}
+
+.folia-stagger > *:nth-child(6) {
+  animation-delay: 250ms;
+}
+
+.folia-stagger > *:nth-child(7) {
+  animation-delay: 300ms;
+}
+
+.folia-stagger > *:nth-child(n + 8) {
+  animation-delay: 350ms;
+}
+
+@keyframes folia-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.folia-pop {
+  animation: folia-pop 0.35s var(--ease-out-expo) both;
+}
+
+@keyframes folia-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.folia-fade {
+  animation: folia-fade 0.18s var(--ease-out-expo) both;
+}
+
+@keyframes folia-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.folia-float {
+  animation: folia-float 5s var(--ease-in-out-strong) infinite;
 }
 
 @keyframes folia-pulse-ring {
@@ -166,6 +267,22 @@ p {
   50% {
     transform: scaleY(1);
   }
+}
+
+/*
+ * A note card's waveform is paused by default and breathes while the
+ * card is hovered or focused — a voice note should feel alive under the
+ * cursor. Play-state (not animation restart) so bars never jump.
+ */
+.folia-wave-bar {
+  transform-origin: center;
+  animation: folia-breathe 1.3s var(--ease-in-out-strong) infinite;
+  animation-play-state: paused;
+}
+
+.group:hover .folia-wave-bar,
+.group:focus-visible .folia-wave-bar {
+  animation-play-state: running;
 }
 
 /* ── Reduced motion: gentler, never none ───────────────────────────── */

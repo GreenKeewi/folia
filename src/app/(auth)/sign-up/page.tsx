@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SignInForm } from "@/components/sign-in-form";
 import { Logo } from "@/components/logo";
 
@@ -34,6 +35,14 @@ export default async function SignUpPage({
         <div className="folia-rise folia-rise-2 mt-8">
           <SignInForm initialError={error} />
         </div>
+        <p className="folia-rise folia-rise-3 mt-8 text-center text-sm text-stone-500">
+          <Link
+            href="/"
+            className="rounded-full font-medium text-sage-700 underline-offset-4 transition-colors duration-200 ease-out hover:text-sage-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600"
+          >
+            ← Back to Folia
+          </Link>
+        </p>
       </div>
     </main>
   );

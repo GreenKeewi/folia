@@ -20,7 +20,7 @@ function StatCard({
   detail?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-sage-200 bg-white/70 p-6">
+    <div className="rounded-2xl border border-sage-200 bg-white/70 p-6 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-300 hover:shadow-[0_2px_4px_rgba(28,25,23,0.03),0_12px_28px_-14px_rgba(63,83,59,0.2)]">
       <p className="text-xs font-medium tracking-wide text-sage-700 uppercase">
         {label}
       </p>
@@ -51,14 +51,14 @@ export function MetricsView({ metrics }: { metrics: RetentionMetrics }) {
         success criteria.
       </p>
 
-      <section aria-labelledby="return-rate-heading" className="mt-10">
+      <section aria-labelledby="return-rate-heading" className="folia-rise mt-10">
         <h2
           id="return-rate-heading"
           className="text-sm font-semibold tracking-wide text-stone-700 uppercase"
         >
           Return-to-record rate
         </h2>
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="folia-stagger mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatCard
             label="Activated users"
             value={String(returnRate.activatedUsers)}
