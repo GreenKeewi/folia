@@ -27,15 +27,15 @@ describe("GET /auth/callback", () => {
     verifyOtp.mockResolvedValue({ error: null });
   });
 
-  it("exchanges a valid code and redirects to the record screen", async () => {
+  it("exchanges a valid code and redirects to the notes gallery", async () => {
     const response = await GET(callbackRequest("?code=valid-code"));
 
     expect(exchangeCodeForSession).toHaveBeenCalledWith("valid-code");
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("http://localhost/record");
+    expect(response.headers.get("location")).toBe("http://localhost/notes");
   });
 
-  it("verifies a token_hash link and redirects to the record screen", async () => {
+  it("verifies a token_hash link and redirects to the notes gallery", async () => {
     const response = await GET(
       callbackRequest("?token_hash=abc123&type=magiclink"),
     );
@@ -45,7 +45,7 @@ describe("GET /auth/callback", () => {
       type: "magiclink",
     });
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
-    expect(response.headers.get("location")).toBe("http://localhost/record");
+    expect(response.headers.get("location")).toBe("http://localhost/notes");
   });
 
   it("defaults the OTP type to email when the link omits it", async () => {

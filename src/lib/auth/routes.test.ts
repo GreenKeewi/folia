@@ -7,7 +7,7 @@ import {
 } from "./routes";
 
 describe("isProtectedPath", () => {
-  it.each(["/record", "/record/", "/record/abc123"])(
+  it.each(["/record", "/record/", "/record/abc123", "/notes", "/notes/abc123"])(
     "treats %s as protected",
     (pathname) => {
       expect(isProtectedPath(pathname)).toBe(true);
@@ -41,7 +41,7 @@ describe("resolveAuthRedirect", () => {
     ).toBeNull();
   });
 
-  it("sends a signed-in visitor from the landing page to the record screen", () => {
+  it("sends a signed-in visitor from the landing page to their notes gallery", () => {
     expect(
       resolveAuthRedirect({ pathname: "/", isAuthenticated: true }),
     ).toBe(POST_LOGIN_PATH);

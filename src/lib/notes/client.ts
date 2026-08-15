@@ -1,0 +1,101 @@
+import type { FinalizedNote } from "@/lib/finalize/types";
+import type { StructuredBlock } from "@/components/record/types";
+
+export interface SaveNoteRequest {
+  transcript: string;
+  blocks: StructuredBlock[];
+  finalizedNote: FinalizedNote;
+  durationSeconds?: number;
+  folderId?: string | null;
+}
+
+export interface SaveNoteResponse {
+  noteId: string;
+  warnings: string[];
+}
+
+export type RequestSaveNote = (input: SaveNoteRequest) => Promise<SaveNoteResponse>;
+
+const GENERIC_ERROR =
+  "We couldn't save this note. Your transcript is still on screen — try again.";
+
+/** Browser-side caller for `POST /api/notes`. */
+export const requestSaveNote: RequestSaveNote = async (input) => {
+  let response: Response;
+  try {
+    response = await fetch("/api/notes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new Error(
+      "We couldn't reach Folia to save this note. Check your connection and try again.",
+    );
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : GENERIC_ERROR;
+    throw new Error(message);
+  }
+
+  if (typeof body !== "object" || body === null || !("noteId" in body)) {
+    throw new Error(GENERIC_ERROR);
+  }
+
+  const { noteId, warnings } = body as { noteId: string; warnings?: string[] };
+  return { noteId, warnings: warnings ?? [] };
+};
+
+const UPDATE_ERROR = "We couldn't save that change. Please try again.";
+
+export type RequestUpdateTitle = (noteId: string, title: string) => Promise<void>;
+
+/** Browser-side caller for `PATCH /api/notes/[noteId]`. */
+export const requestUpdateTitle: RequestUpdateTitle = async (noteId, title) => {
+  const response = await fetch(`/api/notes/${noteId}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : UPDATE_ERROR;
+    throw new Error(message);
+  }
+};
+
+export type RequestUpdateBlock = (
+  noteId: string,
+  blockId: string,
+  content: Record<string, unknown>,
+) => Promise<void>;
+
+/** Browser-side caller for `PATCH /api/notes/[noteId]/blocks/[blockId]`. */
+export const requestUpdateBlock: RequestUpdateBlock = async (
+  noteId,
+  blockId,
+  content,
+) => {
+  const response = await fetch(`/api/notes/${noteId}/blocks/${blockId}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : UPDATE_ERROR;
+    throw new Error(message);
+  }
+};

@@ -1,0 +1,24 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser, createServerSupabaseClient } from "@/lib/supabase/server";
+import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { listFolders, listNotes } from "@/lib/notes/queries";
+import { GalleryPage } from "@/components/notes/gallery-page";
+
+// Branches on the session and reads user-scoped data, so it must never be
+// prerendered.
+export const dynamic = "force-dynamic";
+
+export default async function NotesPage() {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect(SIGN_IN_PATH);
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const [notes, folders] = await Promise.all([
+    listNotes(supabase),
+    listFolders(supabase),
+  ]);
+
+  return <GalleryPage initialNotes={notes} folders={folders} />;
+}

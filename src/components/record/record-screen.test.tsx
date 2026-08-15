@@ -37,7 +37,11 @@ function harness() {
   });
 
   return {
-    props: { providers: [provider], startRecorder },
+    props: {
+      providers: [provider],
+      startRecorder,
+      requestSaveNote: vi.fn(async () => ({ noteId: "note-1", warnings: [] })),
+    },
     provider,
     sendAudio,
     stopSession,

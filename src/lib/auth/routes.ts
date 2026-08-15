@@ -34,10 +34,11 @@ export function metadataSiteUrl(): string {
   );
 }
 
-// Phase 5 will make this the /notes gallery once it exists.
-export const POST_LOGIN_PATH = "/record";
+// The signed-in landing page: returning users land in their notes gallery,
+// not the marketing page.
+export const POST_LOGIN_PATH = "/notes";
 
-const PROTECTED_PREFIXES = ["/record"];
+const PROTECTED_PREFIXES = ["/record", "/notes"];
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(

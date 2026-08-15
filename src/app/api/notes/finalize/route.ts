@@ -1,21 +1,20 @@
 import { getCurrentUser } from "@/lib/supabase/server";
 import { finalizeNote } from "@/lib/finalize";
-import type { RawTodo } from "@/lib/finalize";
-import type { StructuredBlock } from "@/components/record/types";
+import {
+  parseRawTodos,
+  parseStructuredBlocks,
+} from "@/lib/structure/parse";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Runs the finalization pass over a finished recording and returns the
- * artifacts. Stateless by design: persisting the note (Phase 5 — the `notes`,
- * `note_blocks`, `tags` and `folders` tables) happens after this, so the client
- * gets the finalized data back and Phase 5 wires up the save.
+ * artifacts. Stateless by design: the client takes the finalized note it gets
+ * back and posts it to `POST /api/notes`, which is what writes to the database.
  */
 
 /** Roughly 12 hours of speech; past this something is wrong with the client. */
 const MAX_TRANSCRIPT_CHARS = 400_000;
-const MAX_TODOS = 500;
-const MAX_BLOCKS = 500;
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -65,8 +64,8 @@ export async function POST(request: Request) {
   try {
     const note = await finalizeNote({
       transcript,
-      blocks: parseBlocks(blocks),
-      todos: parseTodos(todos),
+      blocks: parseStructuredBlocks(blocks),
+      todos: parseRawTodos(todos),
     });
 
     return Response.json({ note });
@@ -77,60 +76,4 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-}
-
-/** Accepts only well-formed blocks; anything unrecognized is dropped, not fatal. */
-function parseBlocks(value: unknown): StructuredBlock[] {
-  if (!Array.isArray(value)) return [];
-
-  return value.slice(0, MAX_BLOCKS).flatMap((entry): StructuredBlock[] => {
-    if (typeof entry !== "object" || entry === null) return [];
-    const { id, kind, source, title, points } = entry as Record<string, unknown>;
-    const blockId = typeof id === "string" ? id : "";
-    if (!blockId) return [];
-
-    if ((kind === "latex" || kind === "mermaid") && typeof source === "string") {
-      return [{ id: blockId, kind, source }];
-    }
-
-    if (kind === "chart" && Array.isArray(points)) {
-      const parsed = points.flatMap((point) => {
-        if (typeof point !== "object" || point === null) return [];
-        const { label, value: pointValue } = point as Record<string, unknown>;
-        if (typeof label !== "string" || typeof pointValue !== "number") return [];
-        if (!Number.isFinite(pointValue)) return [];
-        return [{ label, value: pointValue }];
-      });
-      if (parsed.length === 0) return [];
-      return [
-        {
-          id: blockId,
-          kind: "chart",
-          title: typeof title === "string" ? title : undefined,
-          points: parsed,
-        },
-      ];
-    }
-
-    return [];
-  });
-}
-
-function parseTodos(value: unknown): RawTodo[] {
-  if (!Array.isArray(value)) return [];
-
-  return value.slice(0, MAX_TODOS).flatMap((entry): RawTodo[] => {
-    if (typeof entry !== "object" || entry === null) return [];
-    const { id, text, trigger, done } = entry as Record<string, unknown>;
-    if (typeof text !== "string" || !text.trim()) return [];
-
-    return [
-      {
-        id: typeof id === "string" ? id : undefined,
-        text,
-        trigger: typeof trigger === "string" ? trigger : undefined,
-        done: done === true,
-      },
-    ];
-  });
 }

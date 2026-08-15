@@ -23,6 +23,10 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
     finalizeStatus,
     finalizedNote,
     finalizeError,
+    saveStatus,
+    savedNoteId,
+    saveError,
+    saveWarnings,
   } = session;
 
   const isRecording = status === "recording";
@@ -126,6 +130,44 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
           error={finalizeError}
           onRetry={session.retryFinalize}
         />
+
+        {finalizeStatus === "done" && (
+          <div className="mt-6" aria-live="polite">
+            {saveStatus === "saving" && (
+              <p role="status" className="text-sm italic text-stone-400">
+                Saving to your notes…
+              </p>
+            )}
+            {saveStatus === "done" && savedNoteId && (
+              <div className="rounded-2xl border border-sage-200/70 bg-sage-50/60 p-4">
+                <p className="text-sm text-sage-800">
+                  Saved to your notes.
+                  {saveWarnings.length > 0 && " Some parts didn't fully save."}
+                </p>
+                <a
+                  href={`/notes/${savedNoteId}`}
+                  className="mt-2 inline-block text-sm font-medium text-sage-700 underline underline-offset-2 hover:text-sage-900"
+                >
+                  Open note
+                </a>
+              </div>
+            )}
+            {saveStatus === "error" && (
+              <div role="alert" className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
+                <p className="text-sm text-red-800">
+                  {saveError ?? "We couldn't save this note. Try again."}
+                </p>
+                <button
+                  type="button"
+                  onClick={session.retrySave}
+                  className="mt-2 rounded-full border border-red-300 px-4 py-1.5 text-xs font-medium text-red-800 transition hover:bg-red-100"
+                >
+                  Try saving again
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-canvas via-canvas to-transparent pb-10 pt-8">

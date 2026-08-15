@@ -21,11 +21,11 @@ describe("/ (root)", () => {
     vi.clearAllMocks();
   });
 
-  it("redirects a signed-in visitor to the record screen", async () => {
+  it("redirects a signed-in visitor to the notes gallery", async () => {
     getCurrentUser.mockResolvedValue({ id: "user-1", email: "n@example.com" });
 
-    await expect(Home()).rejects.toThrow("NEXT_REDIRECT:/record");
-    expect(redirect).toHaveBeenCalledWith("/record");
+    await expect(Home()).rejects.toThrow("NEXT_REDIRECT:/notes");
+    expect(redirect).toHaveBeenCalledWith("/notes");
   });
 
   it("renders the landing page for an unauthenticated visitor", async () => {
