@@ -1,0 +1,19 @@
+import type { MetadataRoute } from "next";
+import { trustedSiteUrl } from "@/lib/auth/routes";
+
+// Let crawlers index the public landing page, but keep them out of
+// authenticated app surfaces and API routes — none of that is meant to be
+// discoverable, and letting bots hit /api/* wastes STT/LLM quota for no
+// SEO benefit.
+export default function robots(): MetadataRoute.Robots {
+  const baseUrl = trustedSiteUrl();
+
+  return {
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      disallow: ["/record", "/api/", "/auth/"],
+    },
+    sitemap: `${baseUrl}/sitemap.xml`,
+  };
+}

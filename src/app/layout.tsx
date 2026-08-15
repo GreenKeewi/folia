@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Instrument_Serif, Lora } from "next/font/google";
 import "./globals.css";
+import { trustedSiteUrl } from "@/lib/auth/routes";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -19,10 +20,52 @@ const lora = Lora({
   subsets: ["latin"],
 });
 
+const SITE_URL = trustedSiteUrl();
+const DESCRIPTION =
+  "Folia turns what you say into notes worth keeping — clean structure, math, diagrams, and to-dos, straight from your voice. Currently in private beta.";
+
 export const metadata: Metadata = {
-  title: "Folia — You talk. Folia writes.",
-  description:
-    "Folia turns what you say into notes worth keeping — clean structure, math, diagrams, and to-dos, straight from your voice.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Folia — You talk. Folia writes.",
+    template: "%s — Folia",
+  },
+  description: DESCRIPTION,
+  applicationName: "Folia",
+  keywords: [
+    "voice notes",
+    "AI note taking",
+    "speech to text",
+    "lecture notes app",
+    "meeting notes",
+    "voice to text",
+    "structured notes",
+  ],
+  authors: [{ name: "Folia" }],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
+  icons: {
+    icon: "/favicon.ico",
+  },
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: "Folia",
+    title: "Folia — You talk. Folia writes.",
+    description: DESCRIPTION,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Folia — You talk. Folia writes.",
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
