@@ -21,6 +21,19 @@ export function trustedSiteUrl(): string {
   return "http://localhost:3000";
 }
 
+/**
+ * Same origin, but for SEO metadata (canonical/OG URLs, sitemap, robots)
+ * rather than auth redirects. Falls back instead of throwing: these values
+ * are evaluated at build time, and a missing origin here is an SEO defect,
+ * not the open-redirect risk that makes `trustedSiteUrl` strict.
+ */
+export function metadataSiteUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
+    "http://localhost:3000"
+  );
+}
+
 // Phase 5 will make this the /notes gallery once it exists.
 export const POST_LOGIN_PATH = "/record";
 
