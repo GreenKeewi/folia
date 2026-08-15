@@ -42,12 +42,12 @@ describe("updateSession", () => {
     expect(response.status).toBe(200);
   });
 
-  it("redirects an authenticated visitor from the landing page to /record", async () => {
+  it("redirects an authenticated visitor from the landing page to /notes", async () => {
     getUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
 
     const response = await updateSession(request("/"));
 
-    expect(response.headers.get("location")).toBe("http://localhost/record");
+    expect(response.headers.get("location")).toBe("http://localhost/notes");
   });
 
   it("lets an unauthenticated visitor see the landing page", async () => {

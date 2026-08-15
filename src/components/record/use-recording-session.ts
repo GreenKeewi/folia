@@ -26,11 +26,17 @@ import {
   type RequestFinalization,
 } from "@/lib/finalize/client";
 import type { FinalizedNote } from "@/lib/finalize/types";
+import {
+  requestSaveNote as defaultRequestSaveNote,
+  type RequestSaveNote,
+} from "@/lib/notes/client";
 import type { StructuredBlock, TodoItem } from "./types";
 
 export type RecordingStatus = "idle" | "starting" | "recording" | "stopping";
 
 export type FinalizeStatus = "idle" | "running" | "done" | "error";
+
+export type SaveStatus = "idle" | "saving" | "done" | "error";
 
 export interface RecordingSessionOptions {
   providers?: SttProvider[];
@@ -39,6 +45,8 @@ export interface RecordingSessionOptions {
   summaryDebounceMs?: number;
   /** Injectable so tests and future callers can swap the finalization transport. */
   requestFinalization?: RequestFinalization;
+  /** Injectable so tests and future callers can swap the save transport. */
+  requestSaveNote?: RequestSaveNote;
 }
 
 export interface RecordingSession {
@@ -56,10 +64,17 @@ export interface RecordingSession {
   finalizeStatus: FinalizeStatus;
   finalizedNote: FinalizedNote | null;
   finalizeError: string | null;
+  /** Progress of persisting the finalized note to Supabase. */
+  saveStatus: SaveStatus;
+  savedNoteId: string | null;
+  saveError: string | null;
+  saveWarnings: string[];
   start: () => Promise<void>;
   stop: () => Promise<void>;
   /** Re-runs the finalization pass after a failure. */
   retryFinalize: () => Promise<void>;
+  /** Re-runs the save after a failure, without re-running finalization. */
+  retrySave: () => Promise<void>;
 }
 
 const LEVEL_POLL_MS = 80;
@@ -81,6 +96,10 @@ export function useRecordingSession(
   const [finalizeStatus, setFinalizeStatus] = useState<FinalizeStatus>("idle");
   const [finalizedNote, setFinalizedNote] = useState<FinalizedNote | null>(null);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [savedNoteId, setSavedNoteId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
 
   const recorderRef = useRef<AudioRecorder | null>(null);
   const sessionRef = useRef<SttSession | null>(null);
@@ -90,6 +109,7 @@ export function useRecordingSession(
   const todosRef = useRef<TodoItem[]>([]);
   const blocksRef = useRef<StructuredBlock[]>([]);
   const nextId = useRef(0);
+  const startedAtRef = useRef<number | null>(null);
 
   // Kept in a ref so `start` stays referentially stable across renders; synced
   // in an effect rather than during render, which runs before any click.
@@ -141,6 +161,36 @@ export function useRecordingSession(
     }
   }, []);
 
+  const runSave = useCallback(async (note: FinalizedNote) => {
+    const { requestSaveNote = defaultRequestSaveNote } = optionsRef.current;
+
+    setSaveStatus("saving");
+    setSaveError(null);
+
+    const durationSeconds = startedAtRef.current
+      ? Math.round((Date.now() - startedAtRef.current) / 1000)
+      : undefined;
+
+    try {
+      const result = await requestSaveNote({
+        transcript: transcriptRef.current,
+        blocks: blocksRef.current,
+        finalizedNote: note,
+        durationSeconds,
+      });
+      setSavedNoteId(result.noteId);
+      setSaveWarnings(result.warnings);
+      setSaveStatus("done");
+    } catch (saveFailure) {
+      setSaveError(
+        saveFailure instanceof Error && saveFailure.message
+          ? saveFailure.message
+          : "We couldn't save this note. Your transcript is still on screen — try again.",
+      );
+      setSaveStatus("error");
+    }
+  }, []);
+
   const runFinalization = useCallback(
     async (input: { transcript: string; todos: TodoItem[]; blocks: StructuredBlock[] }) => {
       const { requestFinalization = defaultRequestFinalization } =
@@ -153,6 +203,7 @@ export function useRecordingSession(
         const note = await requestFinalization(input);
         setFinalizedNote(note);
         setFinalizeStatus("done");
+        await runSave(note);
       } catch (finalizeFailure) {
         setFinalizeError(
           finalizeFailure instanceof Error && finalizeFailure.message
@@ -162,7 +213,7 @@ export function useRecordingSession(
         setFinalizeStatus("error");
       }
     },
-    [],
+    [runSave],
   );
 
   const start = useCallback(async () => {
@@ -173,6 +224,11 @@ export function useRecordingSession(
     setFinalizeStatus("idle");
     setFinalizedNote(null);
     setFinalizeError(null);
+    setSaveStatus("idle");
+    setSavedNoteId(null);
+    setSaveError(null);
+    setSaveWarnings([]);
+    startedAtRef.current = Date.now();
 
     const {
       providers = defaultSttProviders(),
@@ -239,9 +295,8 @@ export function useRecordingSession(
     setPartial("");
     setStatus("idle");
 
-    // TODO(Phase 5): persist the finalized note (notes / note_blocks / tags /
-    // folders) and route to the saved note; for now the artifacts are shown on
-    // this screen and nothing is written to the database.
+    // The recording is finalized then persisted (notes / note_blocks / tags)
+    // via runFinalization -> runSave; see use-recording-session's runSave.
     if (transcriptRef.current.trim()) {
       await runFinalization({
         transcript: transcriptRef.current,
@@ -259,6 +314,11 @@ export function useRecordingSession(
       blocks: blocksRef.current,
     });
   }, [runFinalization]);
+
+  const retrySave = useCallback(async () => {
+    if (!finalizedNote) return;
+    await runSave(finalizedNote);
+  }, [finalizedNote, runSave]);
 
   useEffect(() => {
     if (status !== "recording") return;
@@ -284,9 +344,14 @@ export function useRecordingSession(
     finalizeStatus,
     finalizedNote,
     finalizeError,
+    saveStatus,
+    savedNoteId,
+    saveError,
+    saveWarnings,
     start,
     stop,
     retryFinalize,
+    retrySave,
   };
 }
 
