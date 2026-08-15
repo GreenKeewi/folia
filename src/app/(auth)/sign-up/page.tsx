@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SignInForm } from "@/components/sign-in-form";
+import { AppleSignInButton } from "@/components/apple-sign-in-button";
 
 export const metadata: Metadata = {
   title: "Sign in — Folia",
@@ -26,6 +27,16 @@ export default async function SignUpPage({
         </p>
         <div className="mt-8">
           <SignInForm initialError={error} />
+        </div>
+        <div className="mt-6 flex items-center gap-3" role="presentation">
+          <div className="h-px flex-1 bg-stone-200" />
+          <span className="text-xs font-medium uppercase tracking-wide text-stone-400">
+            or
+          </span>
+          <div className="h-px flex-1 bg-stone-200" />
+        </div>
+        <div className="mt-6">
+          <AppleSignInButton />
         </div>
       </div>
     </main>

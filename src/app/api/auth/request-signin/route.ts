@@ -1,10 +1,8 @@
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { trustedSiteUrl } from "@/lib/auth/routes";
+import { isEmailInvited, NOT_INVITED_MESSAGE } from "@/lib/auth/invite";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const NOT_INVITED_MESSAGE =
-  "That email doesn't have an invite yet. Join the waitlist and we'll be in touch.";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -39,11 +37,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: invite, error: lookupError } = await supabase
-    .from("waitlist")
-    .select("status")
-    .eq("email", normalizedEmail)
-    .maybeSingle();
+  const { invited, error: lookupError } = await isEmailInvited(
+    supabase,
+    normalizedEmail,
+  );
 
   if (lookupError) {
     console.error("Waitlist lookup failed", lookupError);
@@ -54,7 +51,7 @@ export async function POST(request: Request) {
   }
 
   // Only invited emails may create an account.
-  if (!invite || (invite.status !== "invited" && invite.status !== "active")) {
+  if (!invited) {
     return Response.json({ error: NOT_INVITED_MESSAGE }, { status: 403 });
   }
 
