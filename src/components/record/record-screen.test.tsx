@@ -102,8 +102,12 @@ describe("RecordScreen", () => {
 
     h.emitFinal("hello there this is a note");
 
+    // No terminal punctuation yet: it's added once when recording stops
+    // (see finalizeTranscript), not per settled chunk — otherwise a
+    // sentence split across chunk boundaries gets spurious periods stuck
+    // in the middle of it.
     expect(
-      await screen.findByText(/Hello there this is a note\./),
+      await screen.findByText(/Hello there this is a note$/),
     ).toBeInTheDocument();
   });
 
@@ -191,7 +195,7 @@ describe("RecordScreen", () => {
     render(<RecordScreen {...h.props} />);
     await startRecording(user);
     h.emitFinal("keep this note");
-    await screen.findByText(/Keep this note\./);
+    await screen.findByText(/Keep this note$/);
 
     await user.click(screen.getByRole("button", { name: /stop recording/i }));
 
