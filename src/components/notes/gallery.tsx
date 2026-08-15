@@ -37,9 +37,11 @@ function NoteWaveform({ seed }: { seed: string }) {
   const bars = useMemo(() => {
     let hash = 0;
     for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+    // Quantized to 2 decimals: Math.sin varies in low-order bits between
+    // Node (SSR) and the browser, which would break hydration otherwise.
     return Array.from({ length: 20 }, (_, i) => {
       const v = Math.abs(Math.sin(hash * (i + 1) * 0.13));
-      return 0.15 + v * 0.85;
+      return Math.round((0.15 + v * 0.85) * 100) / 100;
     });
   }, [seed]);
 
