@@ -45,21 +45,32 @@ export function LatexBlock({ source }: { source: string }) {
 
   return (
     <BlockCard label="Math">
-      {html ? (
-        <div
-          data-testid="latex-render"
-          className="overflow-x-auto text-lg text-stone-800"
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
-      ) : (
-        <code className="text-sm text-stone-600">{source}</code>
-      )}
+      <LatexRender html={html} source={source} />
     </BlockCard>
   );
 }
 
+/** KaTeX-rendered math without the block card, for reuse in the editor. */
+export function LatexRender({
+  html,
+  source,
+}: {
+  html: string | null;
+  source: string;
+}) {
+  return html ? (
+    <div
+      data-testid="latex-render"
+      className="overflow-x-auto text-lg text-stone-800"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  ) : (
+    <code className="text-sm text-stone-600">{source}</code>
+  );
+}
+
 /** KaTeX throws on malformed input; fall back to showing the raw source. */
-function renderKatex(source: string): string | null {
+export function renderKatex(source: string): string | null {
   try {
     return katex.renderToString(source, {
       displayMode: true,
@@ -72,6 +83,15 @@ function renderKatex(source: string): string | null {
 }
 
 export function MermaidBlock({ source }: { source: string }) {
+  return (
+    <BlockCard label="Diagram">
+      <MermaidRender source={source} />
+    </BlockCard>
+  );
+}
+
+/** Mermaid-rendered diagram without the block card, for reuse in the editor. */
+export function MermaidRender({ source }: { source: string }) {
   const id = useId().replace(/:/g, "");
   const [svg, setSvg] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -99,19 +119,15 @@ export function MermaidBlock({ source }: { source: string }) {
     };
   }, [id, source]);
 
-  return (
-    <BlockCard label="Diagram">
-      {svg ? (
-        <div
-          ref={containerRef}
-          data-testid="mermaid-render"
-          className="overflow-x-auto [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
-      ) : (
-        <pre className="overflow-x-auto text-xs text-stone-500">{source}</pre>
-      )}
-    </BlockCard>
+  return svg ? (
+    <div
+      ref={containerRef}
+      data-testid="mermaid-render"
+      className="overflow-x-auto [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  ) : (
+    <pre className="overflow-x-auto text-xs text-stone-500">{source}</pre>
   );
 }
 
@@ -124,27 +140,34 @@ export function ChartBlock({
 }) {
   return (
     <BlockCard label={title ?? "Chart"}>
-      <div data-testid="chart-render" className="h-56 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
-            <CartesianGrid stroke="#e7e5e4" vertical={false} />
-            <XAxis
-              dataKey="label"
-              tick={{ fontSize: 12, fill: "#78716c" }}
-              tickLine={false}
-              axisLine={false}
-            />
-            <YAxis
-              tick={{ fontSize: 12, fill: "#78716c" }}
-              tickLine={false}
-              axisLine={false}
-            />
-            <Tooltip cursor={{ fill: "rgba(127,154,120,0.12)" }} />
-            <Bar dataKey="value" fill="#7f9a78" radius={[6, 6, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      <ChartRender points={points} />
     </BlockCard>
+  );
+}
+
+/** Recharts bar chart without the block card, for reuse in the editor. */
+export function ChartRender({ points }: { points: ChartPoint[] }) {
+  return (
+    <div data-testid="chart-render" className="h-56 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+          <CartesianGrid stroke="#e7e5e4" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 12, fill: "#78716c" }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            tick={{ fontSize: 12, fill: "#78716c" }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip cursor={{ fill: "rgba(127,154,120,0.12)" }} />
+          <Bar dataKey="value" fill="#7f9a78" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
