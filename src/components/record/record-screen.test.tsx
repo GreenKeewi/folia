@@ -229,4 +229,131 @@ describe("RecordScreen", () => {
       /microphone access is needed/i,
     );
   });
+
+  describe("finalization", () => {
+    const NOTE = {
+      title: "The derivative",
+      summary: "A derivative is the instantaneous rate of change.",
+      tags: ["derivative", "slope"],
+      todos: [{ text: "Review the tangent line", done: false, mergedFrom: [] }],
+      educational: {
+        isEducational: true,
+        score: 4,
+        signals: ["definition"],
+        counterSignals: [],
+      },
+      studyGuide: {
+        sections: [{ heading: "Key concepts", points: ["Slope of a tangent."] }],
+      },
+      flashcards: [{ front: "What is a derivative?", back: "A rate of change." }],
+      errors: [],
+    };
+
+    const recordThenStop = async (
+      user: ReturnType<typeof userEvent.setup>,
+      h: ReturnType<typeof harness>,
+    ) => {
+      await startRecording(user);
+      h.emitFinal("A derivative is defined as a rate of change.");
+      await user.click(screen.getByRole("button", { name: /stop recording/i }));
+    };
+
+    it("renders the finalized artifacts after the recording stops", async () => {
+      const user = userEvent.setup();
+      const h = harness();
+      render(
+        <RecordScreen
+          {...h.props}
+          requestFinalization={vi.fn(async () => NOTE)}
+        />,
+      );
+
+      await recordThenStop(user, h);
+
+      expect(
+        await screen.findByRole("heading", { name: /finished note/i }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("The derivative")).toBeInTheDocument();
+      expect(screen.getByText("derivative")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: /study guide/i }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("What is a derivative?")).toBeInTheDocument();
+    });
+
+    it("omits the study guide and flashcards for non-educational content", async () => {
+      const user = userEvent.setup();
+      const h = harness();
+      render(
+        <RecordScreen
+          {...h.props}
+          requestFinalization={vi.fn(async () => ({
+            ...NOTE,
+            educational: {
+              isEducational: false,
+              score: 0,
+              signals: [],
+              counterSignals: ["journal"],
+            },
+            studyGuide: null,
+            flashcards: null,
+          }))}
+        />,
+      );
+
+      await recordThenStop(user, h);
+
+      await screen.findByRole("heading", { name: /finished note/i });
+      expect(
+        screen.queryByRole("heading", { name: /study guide/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: /flashcards/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("surfaces a finalization failure with a retry that recovers", async () => {
+      const user = userEvent.setup();
+      const h = harness();
+      const requestFinalization = vi
+        .fn<() => Promise<typeof NOTE>>()
+        .mockRejectedValueOnce(new Error("Folia is having a moment."))
+        .mockResolvedValueOnce(NOTE);
+
+      render(<RecordScreen {...h.props} requestFinalization={requestFinalization} />);
+
+      await recordThenStop(user, h);
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(/folia is having a moment/i);
+
+      await user.click(screen.getByRole("button", { name: /try again/i }));
+
+      expect(
+        await screen.findByRole("heading", { name: /finished note/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("names the artifacts that failed while still showing the rest", async () => {
+      const user = userEvent.setup();
+      const h = harness();
+      render(
+        <RecordScreen
+          {...h.props}
+          requestFinalization={vi.fn(async () => ({
+            ...NOTE,
+            flashcards: null,
+            errors: [{ artifact: "flashcards" as const, message: "Timed out." }],
+          }))}
+        />,
+      );
+
+      await recordThenStop(user, h);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /the flashcards/i,
+      );
+      expect(screen.getByText("The derivative")).toBeInTheDocument();
+    });
+  });
 });

@@ -21,15 +21,24 @@ import {
   type Summarize,
 } from "@/lib/structure/summary";
 import { detectTodos } from "@/lib/structure/todos";
+import {
+  requestFinalization as defaultRequestFinalization,
+  type RequestFinalization,
+} from "@/lib/finalize/client";
+import type { FinalizedNote } from "@/lib/finalize/types";
 import type { StructuredBlock, TodoItem } from "./types";
 
 export type RecordingStatus = "idle" | "starting" | "recording" | "stopping";
+
+export type FinalizeStatus = "idle" | "running" | "done" | "error";
 
 export interface RecordingSessionOptions {
   providers?: SttProvider[];
   startRecorder?: (options: RecorderOptions) => Promise<AudioRecorder>;
   summarize?: Summarize;
   summaryDebounceMs?: number;
+  /** Injectable so tests and future callers can swap the finalization transport. */
+  requestFinalization?: RequestFinalization;
 }
 
 export interface RecordingSession {
@@ -43,8 +52,14 @@ export interface RecordingSession {
   levels: number[];
   provider: SttProviderName | null;
   error: string | null;
+  /** Progress of the post-recording finalization pass. */
+  finalizeStatus: FinalizeStatus;
+  finalizedNote: FinalizedNote | null;
+  finalizeError: string | null;
   start: () => Promise<void>;
   stop: () => Promise<void>;
+  /** Re-runs the finalization pass after a failure. */
+  retryFinalize: () => Promise<void>;
 }
 
 const LEVEL_POLL_MS = 80;
@@ -63,10 +78,17 @@ export function useRecordingSession(
   );
   const [provider, setProvider] = useState<SttProviderName | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [finalizeStatus, setFinalizeStatus] = useState<FinalizeStatus>("idle");
+  const [finalizedNote, setFinalizedNote] = useState<FinalizedNote | null>(null);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
 
   const recorderRef = useRef<AudioRecorder | null>(null);
   const sessionRef = useRef<SttSession | null>(null);
   const transcriptRef = useRef("");
+  // These refs, not the state, are the source of truth: `stop` reads them
+  // without being re-created on every ingested utterance.
+  const todosRef = useRef<TodoItem[]>([]);
+  const blocksRef = useRef<StructuredBlock[]>([]);
   const nextId = useRef(0);
 
   // Kept in a ref so `start` stays referentially stable across renders; synced
@@ -100,26 +122,57 @@ export function useRecordingSession(
 
     const detected = detectTodos(cleaned);
     if (detected.length > 0) {
-      setTodos((current) => [
-        ...current,
+      todosRef.current = [
+        ...todosRef.current,
         ...detected.map((todo) => ({
           id: `todo-${nextId.current++}`,
           text: todo.text,
           trigger: todo.trigger,
           done: false,
         })),
-      ]);
+      ];
+      setTodos(todosRef.current);
     }
 
     const block = detectBlock(cleaned, () => `block-${nextId.current++}`);
-    if (block) setBlocks((current) => [...current, block]);
+    if (block) {
+      blocksRef.current = [...blocksRef.current, block];
+      setBlocks(blocksRef.current);
+    }
   }, []);
+
+  const runFinalization = useCallback(
+    async (input: { transcript: string; todos: TodoItem[]; blocks: StructuredBlock[] }) => {
+      const { requestFinalization = defaultRequestFinalization } =
+        optionsRef.current;
+
+      setFinalizeStatus("running");
+      setFinalizeError(null);
+
+      try {
+        const note = await requestFinalization(input);
+        setFinalizedNote(note);
+        setFinalizeStatus("done");
+      } catch (finalizeFailure) {
+        setFinalizeError(
+          finalizeFailure instanceof Error && finalizeFailure.message
+            ? finalizeFailure.message
+            : "We couldn't finish this note. Your transcript is still here — try again.",
+        );
+        setFinalizeStatus("error");
+      }
+    },
+    [],
+  );
 
   const start = useCallback(async () => {
     if (recorderRef.current) return;
 
     setStatus("starting");
     setError(null);
+    setFinalizeStatus("idle");
+    setFinalizedNote(null);
+    setFinalizeError(null);
 
     const {
       providers = defaultSttProviders(),
@@ -185,7 +238,27 @@ export function useRecordingSession(
 
     setPartial("");
     setStatus("idle");
-  }, []);
+
+    // TODO(Phase 5): persist the finalized note (notes / note_blocks / tags /
+    // folders) and route to the saved note; for now the artifacts are shown on
+    // this screen and nothing is written to the database.
+    if (transcriptRef.current.trim()) {
+      await runFinalization({
+        transcript: transcriptRef.current,
+        todos: todosRef.current,
+        blocks: blocksRef.current,
+      });
+    }
+  }, [runFinalization]);
+
+  const retryFinalize = useCallback(async () => {
+    if (!transcriptRef.current.trim()) return;
+    await runFinalization({
+      transcript: transcriptRef.current,
+      todos: todosRef.current,
+      blocks: blocksRef.current,
+    });
+  }, [runFinalization]);
 
   useEffect(() => {
     if (status !== "recording") return;
@@ -208,8 +281,12 @@ export function useRecordingSession(
     levels,
     provider,
     error,
+    finalizeStatus,
+    finalizedNote,
+    finalizeError,
     start,
     stop,
+    retryFinalize,
   };
 }
 
