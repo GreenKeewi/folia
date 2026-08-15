@@ -9,10 +9,10 @@ export interface SaveNoteInput {
   finalizedNote: FinalizedNote;
   durationSeconds?: number;
   /**
-   * Set once audio upload to Supabase Storage exists. Recording audio
-   * persistence is Phase 3's domain (STT capture); Phase 5 only wires the
-   * column through, so this stays undefined until that lands. The note
-   * editor's audio player is already built to work once this is populated.
+   * A signed Supabase Storage URL for the full recording, produced by
+   * `uploadRecordingAudio` (src/lib/audio/upload.ts). `null`/`undefined`
+   * when the upload failed or was skipped — the note still saves, just
+   * without playback (see AudioPlayer's no-audio state).
    */
   audioUrl?: string | null;
   folderId?: string | null;

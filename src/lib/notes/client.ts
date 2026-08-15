@@ -6,6 +6,7 @@ export interface SaveNoteRequest {
   blocks: StructuredBlock[];
   finalizedNote: FinalizedNote;
   durationSeconds?: number;
+  audioUrl?: string | null;
   folderId?: string | null;
 }
 

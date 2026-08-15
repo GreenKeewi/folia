@@ -8,8 +8,8 @@ export interface AudioPlayerHandle {
 
 /**
  * Audio recording playback, synced to the transcript. `audioUrl` is null
- * until Phase 5's Storage upload lands (recording audio capture is Phase 3's
- * domain) or when a note predates that. In that case this renders a plain
+ * when the upload failed/was skipped for this recording, or when a note
+ * predates audio persistence. In that case this renders a plain
  * disabled-state message instead of a broken player, so the note is still
  * fully usable.
  */
@@ -21,8 +21,7 @@ export const AudioPlayer = forwardRef<HTMLAudioElement, { audioUrl: string | nul
           data-testid="audio-player-unavailable"
           className="rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3 text-sm text-stone-500"
         >
-          No audio was saved for this note. Once recording audio is stored,
-          playback synced to the transcript will appear here.
+          No audio was saved for this note.
         </p>
       );
     }
