@@ -1,6 +1,7 @@
 "use client";
 
 import { StructuredBlockView } from "./blocks";
+import { FinalizedNoteView } from "./finalized-note";
 import { RecordButton } from "./record-button";
 import {
   useRecordingSession,
@@ -19,6 +20,9 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
     summary,
     levels,
     error,
+    finalizeStatus,
+    finalizedNote,
+    finalizeError,
   } = session;
 
   const isRecording = status === "recording";
@@ -51,7 +55,7 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
           </p>
         )}
 
-        {summary && (
+        {summary && !finalizedNote && (
           <section
             aria-labelledby="summary-heading"
             className="mt-10 rounded-2xl border border-sage-200/70 bg-sage-50/60 p-5"
@@ -68,7 +72,7 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
           </section>
         )}
 
-        {todos.length > 0 && (
+        {todos.length > 0 && !finalizedNote && (
           <section aria-labelledby="todos-heading" className="mt-8">
             <h2
               id="todos-heading"
@@ -115,6 +119,13 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
         {blocks.map((block) => (
           <StructuredBlockView key={block.id} block={block} />
         ))}
+
+        <FinalizedNoteView
+          status={finalizeStatus}
+          note={finalizedNote}
+          error={finalizeError}
+          onRetry={session.retryFinalize}
+        />
       </div>
 
       <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-canvas via-canvas to-transparent pb-10 pt-8">
