@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUser, createServiceRoleClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { isAdminEmail } from "@/lib/auth/admin";
 import { getRetentionMetrics } from "@/lib/analytics/metrics";
 import { MetricsView } from "./metrics-view";
 
@@ -9,19 +10,22 @@ import { MetricsView } from "./metrics-view";
 export const dynamic = "force-dynamic";
 
 /**
- * Internal retention-metrics dashboard (product doc §7).
- *
- * Gating note: for MVP simplicity this page only requires a signed-in
- * session — any authenticated user can view it. There is no user-facing
- * link to it. Real role-based admin gating (e.g. an `is_admin` flag checked
- * here) is a future improvement, tracked separately; do not treat this as
- * the final access-control story before a public launch.
+ * Internal retention-metrics dashboard (product doc §7). Contains per-user
+ * email addresses and cross-user aggregate data via a service-role client,
+ * so this MUST be restricted to real admins, not just any signed-in user.
+ * Gated via ADMIN_EMAILS (see src/lib/auth/admin.ts) — unauthorized
+ * visitors (including signed-in non-admins) get a 404, not a 403, so the
+ * page's existence isn't disclosed.
  */
 export default async function InternalMetricsPage() {
   const user = await getCurrentUser();
 
   if (!user) {
     redirect(SIGN_IN_PATH);
+  }
+
+  if (!isAdminEmail(user.email)) {
+    notFound();
   }
 
   const supabase = createServiceRoleClient();

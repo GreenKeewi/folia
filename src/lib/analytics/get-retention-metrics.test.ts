@@ -17,12 +17,17 @@ function fakeSupabase({
 }) {
   return {
     from(table: string) {
+      const result = async () => {
+        if (table === "notes") return { data: notes, error: null };
+        if (table === "waitlist") return { data: waitlist, error: null };
+        throw new Error(`unexpected table ${table}`);
+      };
       return {
-        select: async () => {
-          if (table === "notes") return { data: notes, error: null };
-          if (table === "waitlist") return { data: waitlist, error: null };
-          throw new Error(`unexpected table ${table}`);
-        },
+        select: () => ({
+          order: () => ({
+            limit: result,
+          }),
+        }),
       };
     },
     auth: {

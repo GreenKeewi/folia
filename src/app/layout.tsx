@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Instrument_Serif, Lora } from "next/font/google";
 import "./globals.css";
-import { trustedSiteUrl } from "@/lib/auth/routes";
+import { metadataSiteUrl } from "@/lib/auth/routes";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -20,7 +20,7 @@ const lora = Lora({
   subsets: ["latin"],
 });
 
-const SITE_URL = trustedSiteUrl();
+const SITE_URL = metadataSiteUrl();
 const DESCRIPTION =
   "Folia turns what you say into notes worth keeping — clean structure, math, diagrams, and to-dos, straight from your voice. Currently in private beta.";
 

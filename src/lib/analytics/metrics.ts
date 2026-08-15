@@ -267,10 +267,22 @@ export async function getRetentionMetrics(
   };
 }
 
+// Hard ceilings on how much this dashboard will ever pull into memory in one
+// request. This computes everything in-process on every page load (no
+// caching, no materialized views), so unbounded queries are a real
+// resource-exhaustion risk as the table grows — even with the page now
+// admin-gated. At MVP scale these caps won't be hit; if they ever are, that's
+// the signal to move this to a scheduled rollup/materialized view instead of
+// raising the numbers.
+const MAX_ROWS_PER_TABLE = 50_000;
+const MAX_USER_PAGES = 50; // 50 * 1000 = 50,000 users, matches MAX_ROWS_PER_TABLE
+
 async function fetchAllNotes(supabase: SupabaseClient): Promise<NoteRow[]> {
   const { data, error } = await supabase
     .from("notes")
-    .select("user_id, created_at");
+    .select("user_id, created_at")
+    .order("created_at", { ascending: true })
+    .limit(MAX_ROWS_PER_TABLE);
   if (error) throw error;
   return (data ?? []).map((row) => ({
     userId: row.user_id as string,
@@ -281,7 +293,9 @@ async function fetchAllNotes(supabase: SupabaseClient): Promise<NoteRow[]> {
 async function fetchAllWaitlist(supabase: SupabaseClient): Promise<WaitlistRow[]> {
   const { data, error } = await supabase
     .from("waitlist")
-    .select("email, invited_at");
+    .select("email, invited_at")
+    .order("created_at", { ascending: true })
+    .limit(MAX_ROWS_PER_TABLE);
   if (error) throw error;
   return (data ?? []).map((row) => ({
     email: row.email as string,
@@ -289,13 +303,17 @@ async function fetchAllWaitlist(supabase: SupabaseClient): Promise<WaitlistRow[]
   }));
 }
 
-/** Paginates through the Admin API's listUsers to cover every user, not just the first page. */
+/**
+ * Paginates through the Admin API's listUsers to cover every user, not just
+ * the first page — bounded by MAX_USER_PAGES so a misbehaving API response
+ * (or a very large user base) can't turn this into an unbounded loop.
+ */
 async function fetchAllUsers(supabase: SupabaseClient): Promise<UserRow[]> {
   const users: UserRow[] = [];
   let page = 1;
   const perPage = 1000;
 
-  for (;;) {
+  while (page <= MAX_USER_PAGES) {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
     if (error) throw error;
 

@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Nested agent worktrees (in-progress feature branches) are not part of
+    // this checkout's lint surface.
+    ".claude/worktrees/**",
   ]),
 ]);
 
