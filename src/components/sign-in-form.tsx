@@ -58,7 +58,7 @@ export function SignInForm({ initialError }: { initialError?: string }) {
     return (
       <div
         role="status"
-        className="flex items-start gap-3 rounded-xl border border-sage-200 bg-sage-50/70 px-5 py-4 text-sage-900"
+        className="folia-pop flex items-start gap-3 rounded-xl border border-sage-200 bg-sage-50/70 px-5 py-4 text-sage-900"
       >
         <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-sage-600" />
         <p className="font-medium">{message}</p>

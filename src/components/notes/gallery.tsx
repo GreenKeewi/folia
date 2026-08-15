@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Folder, NoteSummary } from "@/lib/notes/queries";
-import { Logo } from "@/components/logo";
-import { IconPlus, IconSearch } from "@/components/icons";
+import { AppHeader } from "@/components/app-header";
+import { IconMic, IconPlus, IconSearch, IconX } from "@/components/icons";
 
 export interface NotesGalleryProps {
   initialNotes: NoteSummary[];
@@ -32,7 +32,11 @@ async function defaultFetchNotes(params: {
   return body.notes;
 }
 
-/** A note is a voice note first: the card leads with its waveform. */
+/**
+ * A note is a voice note first: the card leads with its waveform. The bars
+ * sit still until the card is hovered or focused, then breathe — a voice
+ * note should feel alive under the cursor, not permanently wiggling.
+ */
 function NoteWaveform({ seed }: { seed: string }) {
   const bars = useMemo(() => {
     let hash = 0;
@@ -50,11 +54,36 @@ function NoteWaveform({ seed }: { seed: string }) {
       {bars.map((v, i) => (
         <span
           key={i}
-          className="w-[2px] rounded-full bg-current"
-          style={{ height: `${v * 100}%`, opacity: 0.5 + v * 0.5 }}
+          className="folia-wave-bar w-[2px] rounded-full bg-current"
+          style={{
+            height: `${v * 100}%`,
+            opacity: 0.5 + v * 0.5,
+            animationDelay: `${(i % 5) * 140}ms`,
+          }}
         />
       ))}
     </span>
+  );
+}
+
+/** Placeholder grid shown while the first page of results is in flight. */
+function NotesSkeleton() {
+  return (
+    <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
+      {Array.from({ length: 6 }, (_, i) => (
+        <li
+          key={i}
+          className="h-44 rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
+        >
+          <div className="h-5 w-2/3 animate-pulse rounded-full bg-stone-100" />
+          <div className="mt-5 space-y-2.5">
+            <div className="h-3 w-full animate-pulse rounded-full bg-stone-100" />
+            <div className="h-3 w-5/6 animate-pulse rounded-full bg-stone-100" />
+            <div className="h-3 w-3/5 animate-pulse rounded-full bg-stone-100" />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -67,31 +96,39 @@ export function NotesGallery({
   const [notes, setNotes] = useState(initialNotes);
   const [folderId, setFolderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [folderList, setFolderList] = useState(folders);
 
+  // The server already delivered the first page; don't refetch (and flash
+  // a loading state) on mount. Only search/folder changes trigger fetches.
+  const skipInitialFetch = useRef(true);
+
   const runFetch = useCallback(
     (nextFolderId: string | null, nextSearch: string) => {
-      startTransition(() => {
-        fetchNotes({ folderId: nextFolderId, search: nextSearch })
-          .then((result) => {
-            setNotes(result);
-            setLoadError(false);
-          })
-          .catch(() => {
-            // A failed load is not an empty library — say so instead of
-            // pretending the user has no notes.
-            setLoadError(true);
-          });
-      });
+      setIsLoading(true);
+      fetchNotes({ folderId: nextFolderId, search: nextSearch })
+        .then((result) => {
+          setNotes(result);
+          setLoadError(false);
+        })
+        .catch(() => {
+          // A failed load is not an empty library — say so instead of
+          // pretending the user has no notes.
+          setLoadError(true);
+        })
+        .finally(() => setIsLoading(false));
     },
     [fetchNotes],
   );
 
   useEffect(() => {
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
     const handle = setTimeout(() => {
       runFetch(folderId, search);
     }, SEARCH_DEBOUNCE_MS);
@@ -115,17 +152,7 @@ export function NotesGallery({
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
-      <header className="flex items-center justify-between">
-        <Logo />
-        <form action="/auth/signout" method="post">
-          <button
-            type="submit"
-            className="rounded-full text-xs font-medium text-stone-400 transition-colors duration-200 ease-out hover:text-sage-700"
-          >
-            Sign out
-          </button>
-        </form>
-      </header>
+      <AppHeader />
 
       {/* Mobile: folders in a compact select; desktop: sidebar. */}
       {folderList.length > 0 && (
@@ -137,7 +164,7 @@ export function NotesGallery({
             id="folder-select"
             value={folderId ?? ""}
             onChange={(e) => setFolderId(e.target.value || null)}
-            className="w-full max-w-56 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-sm text-stone-700 shadow-sm focus:border-sage-400 focus:outline-none"
+            className="w-full max-w-56 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-sm text-stone-700 shadow-sm transition-colors duration-200 ease-out focus:border-sage-400 focus:outline-none"
           >
             <option value="">All notes</option>
             {folderList.map((folder) => (
@@ -160,7 +187,7 @@ export function NotesGallery({
                 type="button"
                 onClick={() => setFolderId(null)}
                 aria-current={folderId === null}
-                className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-150 ease-out ${
+                className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-200 ease-out ${
                   folderId === null
                     ? "bg-sage-100 font-medium text-sage-900"
                     : "text-stone-600 hover:bg-stone-100"
@@ -175,7 +202,7 @@ export function NotesGallery({
                   type="button"
                   onClick={() => setFolderId(folder.id)}
                   aria-current={folderId === folder.id}
-                  className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-150 ease-out ${
+                  className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-200 ease-out ${
                     folderId === folder.id
                       ? "bg-sage-100 font-medium text-sage-900"
                       : "text-stone-600 hover:bg-stone-100"
@@ -190,7 +217,7 @@ export function NotesGallery({
           {onCreateFolder && (
             <div className="mt-4">
               {creatingFolder ? (
-                <form onSubmit={handleCreateFolder} className="space-y-2">
+                <form onSubmit={handleCreateFolder} className="folia-fade space-y-2">
                   <label htmlFor="new-folder-name" className="sr-only">
                     Folder name
                   </label>
@@ -199,20 +226,20 @@ export function NotesGallery({
                     value={newFolderName}
                     onChange={(e) => setNewFolderName(e.target.value)}
                     placeholder="Folder name"
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1 text-sm"
+                    className="w-full rounded-lg border border-stone-200 px-2 py-1 text-sm transition-colors duration-200 ease-out focus:border-sage-400 focus:outline-none"
                     autoFocus
                   />
                   <div className="flex gap-2">
                     <button
                       type="submit"
-                      className="rounded-lg bg-sage-600 px-2 py-1 text-xs font-medium text-white transition-colors duration-150 ease-out hover:bg-sage-700 active:scale-[0.98]"
+                      className="rounded-lg bg-sage-600 px-2 py-1 text-xs font-medium text-white transition-colors duration-200 ease-out hover:bg-sage-700 active:scale-[0.98]"
                     >
                       Create
                     </button>
                     <button
                       type="button"
                       onClick={() => setCreatingFolder(false)}
-                      className="rounded text-xs text-stone-500 transition-colors duration-150 ease-out hover:text-stone-700"
+                      className="rounded text-xs text-stone-500 transition-colors duration-200 ease-out hover:text-stone-700"
                     >
                       Cancel
                     </button>
@@ -222,7 +249,7 @@ export function NotesGallery({
                 <button
                   type="button"
                   onClick={() => setCreatingFolder(true)}
-                  className="group inline-flex items-center gap-1.5 rounded text-sm text-sage-700 transition-colors duration-150 ease-out hover:text-sage-900"
+                  className="group inline-flex items-center gap-1.5 rounded text-sm text-sage-700 transition-colors duration-200 ease-out hover:text-sage-900"
                 >
                   <IconPlus className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:rotate-90" />
                   New folder
@@ -232,16 +259,23 @@ export function NotesGallery({
           )}
         </aside>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1" aria-busy={isLoading}>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h1 className="font-serif text-3xl tracking-[-0.01em] text-stone-900">
-              {activeFolderName ?? "Your notes"}
-            </h1>
+            <div>
+              <h1 className="font-serif text-3xl tracking-[-0.01em] text-stone-900">
+                {activeFolderName ?? "Your notes"}
+              </h1>
+              <p className="tnum mt-1 text-sm text-stone-400">
+                {isLoading
+                  ? "Searching…"
+                  : `${notes.length} note${notes.length === 1 ? "" : "s"}`}
+              </p>
+            </div>
             <a
               href="/record"
               className="group inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.1),0_6px_16px_-8px_rgba(63,83,59,0.5)] transition-all duration-200 ease-out hover:bg-sage-800 hover:shadow-[0_1px_2px_rgba(28,25,23,0.1),0_8px_20px_-8px_rgba(63,83,59,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98]"
             >
-              <IconPlus className="h-3.5 w-3.5" />
+              <IconMic className="h-3.5 w-3.5" />
               New note
             </a>
           </div>
@@ -250,19 +284,41 @@ export function NotesGallery({
             <label htmlFor="notes-search" className="sr-only">
               Search notes
             </label>
-            <IconSearch className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            {isLoading ? (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-stone-200 border-t-sage-600"
+              />
+            ) : (
+              <IconSearch className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            )}
             <input
               id="notes-search"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search your notes…"
-              className="w-full rounded-full border border-stone-200 bg-white py-2 pr-4 pl-10 text-sm text-stone-800 shadow-sm transition-colors duration-200 ease-out placeholder:text-stone-400 focus:border-sage-400 focus:outline-none"
+              className="w-full rounded-full border border-stone-200 bg-white py-2 pr-10 pl-10 text-sm text-stone-800 shadow-sm transition-colors duration-200 ease-out placeholder:text-stone-400 focus:border-sage-400 focus:outline-none"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute top-1/2 right-3 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-full text-stone-400 transition-colors duration-200 ease-out hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
+              >
+                <IconX className="h-3 w-3" />
+              </button>
+            )}
           </div>
+          {isLoading && (
+            <p role="status" className="sr-only">
+              Searching your notes…
+            </p>
+          )}
 
           {loadError ? (
-            <div className="mt-16 text-center" role="alert">
+            <div className="folia-pop mt-16 text-center" role="alert">
               <p className="font-serif text-xl italic text-stone-400">
                 Couldn&rsquo;t load your notes.
               </p>
@@ -277,18 +333,25 @@ export function NotesGallery({
                 Try again
               </button>
             </div>
-          ) : notes.length === 0 && !isPending ? (
+          ) : isLoading && notes.length === 0 ? (
+            <NotesSkeleton />
+          ) : notes.length === 0 ? (
             <EmptyState
               hasSearch={Boolean(search.trim())}
               hasFolder={Boolean(folderId)}
+              onClearSearch={() => setSearch("")}
             />
           ) : (
-            <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul
+              className={`folia-stagger mt-8 grid grid-cols-1 gap-5 transition-opacity duration-200 ease-out sm:grid-cols-2 lg:grid-cols-3 ${
+                isLoading ? "opacity-40" : "opacity-100"
+              }`}
+            >
               {notes.map((note) => (
-                <li key={note.id} className="folia-rise">
+                <li key={note.id}>
                   <a
                     href={`/notes/${note.id}`}
-                    className="group flex h-full flex-col rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-200 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_12px_28px_-12px_rgba(63,83,59,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
+                    className="group flex h-full flex-col rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-200 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_12px_28px_-12px_rgba(63,83,59,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600 active:scale-[0.99]"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <p className="font-serif text-lg leading-snug text-stone-900">
@@ -310,7 +373,7 @@ export function NotesGallery({
                           {note.tags.slice(0, 3).map((tag) => (
                             <li
                               key={tag}
-                              className="rounded-full bg-sage-100 px-2.5 py-0.5 text-[11px] text-sage-800"
+                              className="rounded-full bg-sage-100 px-2.5 py-0.5 text-[11px] text-sage-800 transition-colors duration-200 ease-out group-hover:bg-sage-200"
                             >
                               {tag}
                             </li>
@@ -339,26 +402,35 @@ function formatDate(value: string) {
 function EmptyState({
   hasSearch,
   hasFolder,
+  onClearSearch,
 }: {
   hasSearch: boolean;
   hasFolder: boolean;
+  onClearSearch: () => void;
 }) {
   if (hasSearch) {
     return (
-      <div className="mt-16 text-center">
+      <div className="folia-pop mt-16 text-center">
         <p className="font-serif text-xl italic text-stone-400">
           No notes match that search.
         </p>
         <p className="mt-2 text-sm text-stone-500">
           Try a different word, or check another folder.
         </p>
+        <button
+          type="button"
+          onClick={onClearSearch}
+          className="mt-4 rounded-full border border-stone-300 px-4 py-1.5 text-xs font-medium text-stone-700 transition-colors duration-200 ease-out hover:border-sage-400 hover:text-sage-800 active:scale-[0.98]"
+        >
+          Clear search
+        </button>
       </div>
     );
   }
 
   if (hasFolder) {
     return (
-      <div className="mt-16 text-center">
+      <div className="folia-pop mt-16 text-center">
         <p className="font-serif text-xl italic text-stone-400">
           Nothing in this folder yet.
         </p>
@@ -367,7 +439,7 @@ function EmptyState({
   }
 
   return (
-    <div className="mt-16 text-center">
+    <div className="folia-pop mt-16 text-center">
       <p className="font-serif text-2xl italic text-stone-400">
         No notes yet — hit record.
       </p>

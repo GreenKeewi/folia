@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import type { NoteBlock, NoteDetail } from "@/lib/notes/types";
 import { AudioPlayer } from "./audio-player";
-import { Logo } from "@/components/logo";
+import { AppHeader } from "@/components/app-header";
 import { IconArrowLeft, IconPlay } from "@/components/icons";
 
 export interface NoteEditorProps {
@@ -54,17 +54,7 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
-      <header className="flex items-center justify-between">
-        <Logo />
-        <form action="/auth/signout" method="post">
-          <button
-            type="submit"
-            className="rounded-full text-xs font-medium text-stone-400 transition-colors duration-200 ease-out hover:text-sage-700"
-          >
-            Sign out
-          </button>
-        </form>
-      </header>
+      <AppHeader />
 
       <div className="mt-8 flex gap-10">
         <div className="min-w-0 flex-1">

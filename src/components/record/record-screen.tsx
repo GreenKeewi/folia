@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppHeader } from "@/components/app-header";
 import { StructuredBlockView } from "./blocks";
 import { FinalizedNoteView } from "./finalized-note";
 import { RecordButton, RecordingTimer } from "./record-button";
@@ -39,26 +39,7 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-6 pb-40 pt-10 sm:pt-16">
-      <header className="flex items-center justify-between">
-        <Link
-          href="/notes"
-          className="group inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-stone-500 transition-colors duration-200 ease-out hover:text-sage-800"
-        >
-          <span
-            aria-hidden
-            className="h-1.5 w-1.5 rounded-full bg-sage-400 transition-transform duration-200 ease-out group-hover:scale-125"
-          />
-          Your notes
-        </Link>
-        <form action="/auth/signout" method="post">
-          <button
-            type="submit"
-            className="rounded-full text-xs font-medium text-stone-400 transition-colors duration-200 ease-out hover:text-sage-700"
-          >
-            Sign out
-          </button>
-        </form>
-      </header>
+      <AppHeader />
 
       {error && (
         <p
