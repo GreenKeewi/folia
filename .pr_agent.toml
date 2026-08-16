@@ -1,0 +1,10 @@
+# PR-Agent configuration — NORD-LABS
+# Docs: https://docs.pr-agent.ai usage-guide/configuration_options
+
+[config]
+model = "openai/glm-5.2"
+
+[pr_reviewer]
+require_security_review = true
+require_score_review = true
+require_tests_review = true
