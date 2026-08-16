@@ -3,6 +3,8 @@
 
 [config]
 model = "openai/glm-5.2"
+fallback_models = []
+custom_model_max_tokens = 128000
 
 [pr_reviewer]
 require_security_review = true
