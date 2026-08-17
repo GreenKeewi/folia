@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Folia note leaf logo</title>
+  <desc id="desc">A rounded note page whose folded corner becomes a leaf.</desc>
+  <path fill="#3F533B" d="M106 68h224c53 0 96 43 96 96v242c0 21-17 38-38 38H106c-21 0-38-17-38-38V106c0-21 17-38 38-38Z"/>
+  <path fill="#FBFAF7" d="M127 131h179c31 0 57 25 57 57v62c0 85-54 151-142 151h-94c-10 0-18-8-18-18V149c0-10 8-18 18-18Z"/>
+  <rect x="147" y="196" width="148" height="18" rx="9" fill="#3F533B"/>
+  <rect x="147" y="258" width="122" height="18" rx="9" fill="#3F533B"/>
+  <rect x="147" y="320" width="84" height="18" rx="9" fill="#3F533B"/>
+  <path fill="#7F9A78" d="M363 250c-4 86-54 145-140 151 24-18 39-42 47-72 12-45 41-72 93-79Z"/>
+</svg>

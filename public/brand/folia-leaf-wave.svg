@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Folia leaf wave logo</title>
+  <desc id="desc">A sage leaf containing a five-bar voice waveform.</desc>
+  <path fill="#3F533B" d="M420 82C268 83 139 119 91 205c-35 63-19 128 33 166-11 21-27 40-48 56 49 3 90-11 121-39 70 13 145-17 186-78 40-59 44-137 37-228Z"/>
+  <rect x="159" y="252" width="22" height="50" rx="11" fill="#E2E9DF"/>
+  <rect x="202" y="214" width="22" height="126" rx="11" fill="#E2E9DF"/>
+  <rect x="245" y="176" width="22" height="202" rx="11" fill="#E2E9DF"/>
+  <rect x="288" y="238" width="22" height="78" rx="11" fill="#E2E9DF"/>
+  <rect x="331" y="274" width="22" height="38" rx="11" fill="#E2E9DF"/>
+</svg>
