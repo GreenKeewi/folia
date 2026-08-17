@@ -19,9 +19,19 @@ export interface RecorderOptions {
 }
 
 /**
- * Wraps getUserMedia + MediaRecorder, emitting timesliced chunks and exposing a
- * rolling amplitude window for the waveform. All browser APIs are reached
- * through the global objects so tests can substitute fakes.
+ * Wraps getUserMedia + MediaRecorder, emitting chunks and exposing a rolling
+ * amplitude window for the waveform. All browser APIs are reached through
+ * the global objects so tests can substitute fakes.
+ *
+ * Each emitted chunk is a fresh, standalone MediaRecorder instance's full
+ * output — NOT `MediaRecorder.start(timeslice)` on one long-lived instance.
+ * With a single instance, only the very first timesliced blob contains the
+ * WebM header/init segment; every blob after that is a headerless
+ * continuation fragment that providers reject as an invalid file (Groq/
+ * Whisper included, since each chunk is transcribed as a standalone file —
+ * see src/lib/stt/groq.ts). Restarting the recorder per interval trades a
+ * few milliseconds of gap at each boundary for every chunk being decodable
+ * on its own.
  */
 export async function startRecorder(
   options: RecorderOptions,
@@ -30,23 +40,52 @@ export async function startRecorder(
 
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const mimeType = options.mimeType ?? pickMimeType();
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-
-  recorder.ondataavailable = (event: BlobEvent) => {
-    if (event.data && event.data.size > 0) onChunk(event.data);
-  };
-  recorder.onerror = (event: Event) => onError?.(event);
-
   const meter = createLevelMeter(stream);
-  recorder.start(timesliceMs);
 
   let stopped = false;
+  let current: MediaRecorder | null = null;
+  let boundaryTimer: ReturnType<typeof setTimeout> | null = null;
+  let onFinalStop: (() => void) | null = null;
+
+  function startSegment() {
+    const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    const parts: Blob[] = [];
+
+    recorder.ondataavailable = (event: BlobEvent) => {
+      if (event.data && event.data.size > 0) parts.push(event.data);
+    };
+    recorder.onerror = (event: Event) => onError?.(event);
+    recorder.onstop = () => {
+      // MediaRecorder.stop() always flushes a final ondataavailable before
+      // firing onstop, so the trailing partial segment (the last few
+      // seconds before the user hits stop) still gets emitted here rather
+      // than dropped.
+      if (parts.length > 0) {
+        onChunk(new Blob(parts, { type: recorder.mimeType || mimeType }));
+      }
+      if (stopped) {
+        onFinalStop?.();
+      } else {
+        startSegment();
+      }
+    };
+
+    current = recorder;
+    recorder.start();
+
+    boundaryTimer = setTimeout(() => {
+      if (current === recorder && recorder.state !== "inactive") recorder.stop();
+    }, timesliceMs);
+  }
+
+  startSegment();
 
   return {
     readLevels: () => meter.read(),
     stop() {
       if (stopped) return Promise.resolve();
       stopped = true;
+      if (boundaryTimer) clearTimeout(boundaryTimer);
 
       return new Promise<void>((resolve) => {
         const finish = () => {
@@ -55,11 +94,12 @@ export async function startRecorder(
           resolve();
         };
 
-        if (recorder.state === "inactive") {
+        const recorder = current;
+        if (!recorder || recorder.state === "inactive") {
           finish();
           return;
         }
-        recorder.onstop = finish;
+        onFinalStop = finish;
         recorder.stop();
       });
     },
