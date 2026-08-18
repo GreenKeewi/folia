@@ -6,7 +6,7 @@ import { AppShell } from "./app-shell";
 describe("AppShell", () => {
   it("renders the sidebar and the page content", () => {
     render(
-      <AppShell userEmail="a@b.com">
+      <AppShell userEmail="a@b.com" tags={[]}>
         <p>Page content</p>
       </AppShell>,
     );
@@ -16,7 +16,7 @@ describe("AppShell", () => {
 
   it("applies the grain-gradient background wrapper", () => {
     const { container } = render(
-      <AppShell userEmail="a@b.com">
+      <AppShell userEmail="a@b.com" tags={[]}>
         <p>Page content</p>
       </AppShell>,
     );

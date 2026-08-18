@@ -6,10 +6,11 @@ import { Sidebar } from "./sidebar";
 
 export interface AppShellProps {
   userEmail: string;
+  tags: { id: string; label: string }[];
   children: React.ReactNode;
 }
 
-export function AppShell({ userEmail, children }: AppShellProps) {
+export function AppShell({ userEmail, tags, children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
 
@@ -17,7 +18,7 @@ export function AppShell({ userEmail, children }: AppShellProps) {
     <div className="folia-grain-bg h-dvh w-full overflow-hidden">
       <div className="mx-auto flex h-full w-full max-w-[1400px] gap-4 p-4">
         <Sidebar
-          tags={[]}
+          tags={tags}
           selectedTagIds={selectedTagIds}
           onToggleTag={(id) =>
             setSelectedTagIds((prev) =>
