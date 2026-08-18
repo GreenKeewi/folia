@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { NoteBlock, NoteDetail } from "@/lib/notes/types";
 import { AudioPlayer } from "./audio-player";
 import {
@@ -11,12 +12,14 @@ import {
   renderKatex,
 } from "@/components/record/blocks";
 import { AppHeader } from "@/components/app-header";
-import { IconArrowLeft, IconPlay } from "@/components/icons";
+import { IconArrowLeft, IconPlay, IconTrash, IconX } from "@/components/icons";
 
 export interface NoteEditorProps {
   note: NoteDetail;
   onUpdateTitle?: (title: string) => Promise<void>;
   onUpdateBlock?: (blockId: string, content: Record<string, unknown>) => Promise<void>;
+  /** Deletes the note server-side; resolves once the note is gone. */
+  onDeleteNote?: (noteId: string) => Promise<void>;
 }
 
 const LABELS: Record<NoteBlock["type"], string> = {
@@ -29,12 +32,47 @@ const LABELS: Record<NoteBlock["type"], string> = {
   flashcard: "Flashcards",
 };
 
-export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorProps) {
+/** How long the armed "Delete?" state stays clickable before disarming. */
+const DELETE_ARM_TIMEOUT_MS = 4000;
+
+export function NoteEditor({
+  note,
+  onUpdateTitle,
+  onUpdateBlock,
+  onDeleteNote,
+}: NoteEditorProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const router = useRouter();
   const [title, setTitle] = useState(note.title ?? "Untitled note");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(title);
   const [titleError, setTitleError] = useState<string | null>(null);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+
+  useEffect(() => {
+    if (!deleteArmed) return;
+    const handle = setTimeout(() => setDeleteArmed(false), DELETE_ARM_TIMEOUT_MS);
+    return () => clearTimeout(handle);
+  }, [deleteArmed]);
+
+  // Deleting from the detail page is final in the sense that matters to the
+  // user: the page they are reading ceases to exist. No optimistic removal
+  // here — wait for the server, then route back only once it's really gone.
+  const confirmDelete = async () => {
+    if (!onDeleteNote) return;
+    setDeleting(true);
+    setDeleteError(false);
+    try {
+      await onDeleteNote(note.id);
+      router.push("/notes");
+    } catch {
+      setDeleteError(true);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const seekTo = (seconds: number | null) => {
     if (seconds === null || !audioRef.current) return;
@@ -114,10 +152,23 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
           )}
         </div>
 
-        <p className="tnum mt-2 text-xs text-stone-400">
-          {formatDate(note.createdAt)}
-          {note.durationSeconds ? ` · ${formatDuration(note.durationSeconds)}` : ""}
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="tnum text-xs text-stone-400">
+            {formatDate(note.createdAt)}
+            {note.durationSeconds ? ` · ${formatDuration(note.durationSeconds)}` : ""}
+          </p>
+          {onDeleteNote && (
+            <NoteDeleteControl
+              title={note.title}
+              armed={deleteArmed}
+              deleting={deleting}
+              error={deleteError}
+              onArm={() => setDeleteArmed(true)}
+              onCancel={() => setDeleteArmed(false)}
+              onConfirm={confirmDelete}
+            />
+          )}
+        </div>
 
         {note.tags.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -164,6 +215,73 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
         </aside>
       </div>
     </main>
+  );
+}
+
+/**
+ * Two-step delete on the detail page, mirroring the gallery's arm → confirm
+ * pattern. The resting state is a quiet trash icon; the first click arms a
+ * confirm (auto-disarms after a beat), the second click deletes. A failed
+ * delete says so instead of routing the user off a page that still exists.
+ */
+function NoteDeleteControl({
+  title,
+  armed,
+  deleting,
+  error,
+  onArm,
+  onCancel,
+  onConfirm,
+}: {
+  title: string | null;
+  armed: boolean;
+  deleting: boolean;
+  error: boolean;
+  onArm: () => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  if (error) {
+    return (
+      <p role="alert" className="text-xs text-red-700">
+        Couldn&rsquo;t delete this note — it&rsquo;s still here. Try again.
+      </p>
+    );
+  }
+
+  if (armed) {
+    return (
+      <span className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={deleting}
+          className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm transition-all duration-200 ease-out hover:bg-red-700 active:scale-[0.97] disabled:opacity-60"
+        >
+          {deleting ? "Deleting…" : "Confirm"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label="Cancel delete"
+          className="grid h-6 w-6 place-items-center rounded-full text-stone-400 transition-colors duration-200 ease-out hover:bg-stone-100 hover:text-stone-600"
+        >
+          <IconX className="h-3 w-3" />
+        </button>
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onArm}
+      aria-label={`Delete note ${title || "Untitled note"}`}
+      className="inline-flex items-center gap-1 rounded-full text-xs text-stone-400 transition-colors duration-200 ease-out hover:bg-red-50 hover:text-red-600"
+    >
+      <IconTrash className="h-3.5 w-3.5" />
+      Delete
+    </button>
   );
 }
 
