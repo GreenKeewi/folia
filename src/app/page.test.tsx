@@ -12,6 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => redirect(path),
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 import Home from "./page";
