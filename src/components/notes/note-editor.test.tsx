@@ -1,8 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NoteEditor } from "./note-editor";
 import type { NoteDetail } from "@/lib/notes/types";
+
+const push = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+  usePathname: () => "/notes/note-1",
+}));
 
 const NOTE: NoteDetail = {
   id: "note-1",
@@ -34,6 +41,10 @@ const NOTE: NoteDetail = {
 };
 
 describe("NoteEditor", () => {
+  beforeEach(() => {
+    push.mockClear();
+  });
+
   it("renders the note's blocks", () => {
     render(<NoteEditor note={NOTE} />);
 
@@ -98,5 +109,54 @@ describe("NoteEditor", () => {
         items: [{ text: "Review the tangent line", done: true }],
       }),
     );
+  });
+
+  it("hides the delete affordance entirely when no delete transport is wired", () => {
+    render(<NoteEditor note={NOTE} />);
+
+    expect(
+      screen.queryByRole("button", { name: /delete note/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("deletes the note after a two-step confirm and routes back to /notes", async () => {
+    const user = userEvent.setup();
+    const onDeleteNote = vi.fn(async () => {});
+    render(<NoteEditor note={NOTE} onDeleteNote={onDeleteNote} />);
+
+    await user.click(screen.getByRole("button", { name: /delete note/i }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(onDeleteNote).toHaveBeenCalledOnce());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/notes"));
+  });
+
+  it("does not call the transport when the user cancels the armed state", async () => {
+    const user = userEvent.setup();
+    const onDeleteNote = vi.fn(async () => {});
+    render(<NoteEditor note={NOTE} onDeleteNote={onDeleteNote} />);
+
+    await user.click(screen.getByRole("button", { name: /delete note/i }));
+    await user.click(screen.getByRole("button", { name: /cancel delete/i }));
+
+    expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
+    expect(onDeleteNote).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("shows an error and stays on the page when the server rejects the delete", async () => {
+    const user = userEvent.setup();
+    const onDeleteNote = vi.fn(async () => {
+      throw new Error("nope");
+    });
+    render(<NoteEditor note={NOTE} onDeleteNote={onDeleteNote} />);
+
+    await user.click(screen.getByRole("button", { name: /delete note/i }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText(/couldn.t delete this note/i)).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    // The note content is still on screen — the page did not pretend to succeed.
+    expect(screen.getByText(/a derivative is a rate of change/i)).toBeInTheDocument();
   });
 });

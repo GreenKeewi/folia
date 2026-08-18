@@ -9,10 +9,12 @@ export interface SaveNoteInput {
   finalizedNote: FinalizedNote;
   durationSeconds?: number;
   /**
-   * Set once audio upload to Supabase Storage exists. Recording audio
-   * persistence is Phase 3's domain (STT capture); Phase 5 only wires the
-   * column through, so this stays undefined until that lands. The note
-   * editor's audio player is already built to work once this is populated.
+   * Storage path (`<uid>/<uuid>.webm`) of the full recording in the private
+   * `note-audio` bucket, produced by `uploadRecordingAudio`
+   * (src/lib/audio/upload.ts). Signed playback URLs are minted per note
+   * view — never persisted. `null`/`undefined` when the upload failed or
+   * was skipped — the note still saves, just without playback (see
+   * AudioPlayer's no-audio state).
    */
   audioUrl?: string | null;
   folderId?: string | null;

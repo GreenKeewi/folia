@@ -123,4 +123,12 @@ describe("SignInForm", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(/expired/i);
   });
+
+  it("never renders a passkey button (removed from MVP)", () => {
+    render(<SignInForm />);
+
+    expect(
+      screen.queryByRole("button", { name: /sign in with passkey/i }),
+    ).not.toBeInTheDocument();
+  });
 });

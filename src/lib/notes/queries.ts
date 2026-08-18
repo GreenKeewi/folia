@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { RECORDING_AUDIO_BUCKET } from "@/lib/audio/upload";
+import { mintRecordingAudioUrl } from "@/lib/audio/signed-url";
 import { noteSnippet } from "./blocks";
 import {
   toNoteBlock,
@@ -199,7 +201,7 @@ export async function getNote(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     durationSeconds: row.duration_seconds,
-    audioUrl: row.audio_url,
+    audioUrl: await mintRecordingAudioUrl(supabase, row.audio_url),
     folderId: row.folder_id,
     tags: ((tags.data ?? []) as { label: string }[]).map((tag) => tag.label),
     blocks: ((blocks.data ?? []) as NoteBlockRow[]).map(toNoteBlock),
@@ -230,6 +232,40 @@ export async function updateNoteTitle(
     .eq("id", noteId);
 
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Deletes a note. `note_blocks` and `tags` rows cascade at the DB level, but
+ * there is no cascade from `notes` to `storage.objects` — so the recording's
+ * storage path is read first and removed after the row delete. Cleanup is
+ * best-effort, mirroring the best-effort upload: a storage failure must never
+ * resurrect a note the user already deleted (it only leaves an orphaned
+ * object for a future sweep). Legacy rows that predate path-based
+ * `audio_url` hold full URLs and have nothing in storage to remove.
+ */
+export async function deleteNote(
+  supabase: SupabaseClient,
+  noteId: string,
+): Promise<void> {
+  const { data } = await supabase
+    .from("notes")
+    .select("audio_url")
+    .eq("id", noteId)
+    .maybeSingle();
+
+  const { error } = await supabase.from("notes").delete().eq("id", noteId);
+  if (error) throw new Error(error.message);
+
+  const audioPath = (data as { audio_url: string | null } | null)?.audio_url;
+  if (!audioPath || /^https?:\/\//i.test(audioPath)) return;
+
+  const { error: removeError } = await supabase.storage
+    .from(RECORDING_AUDIO_BUCKET)
+    .remove([audioPath]);
+  if (removeError) {
+    // Orphaned object, not a failed delete — the note row is already gone.
+    console.error("Note audio cleanup failed:", removeError.message);
+  }
 }
 
 interface RawNoteSummary {

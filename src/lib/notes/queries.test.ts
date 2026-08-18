@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createFolder,
+  deleteNote,
   getNote,
   listFolders,
   listNotes,
@@ -16,7 +17,7 @@ interface Builder {
   [method: string]: unknown;
 }
 
-const CHAINED = ["select", "eq", "in", "order", "insert", "update", "textSearch"];
+const CHAINED = ["select", "eq", "in", "order", "insert", "update", "delete", "textSearch"];
 const TERMINAL = ["single", "maybeSingle"];
 
 /**
@@ -55,9 +56,13 @@ function callsTo(stub: Builder, method: string): unknown[][] {
   return stub.calls.filter(([name]) => name === method).map(([, args]) => args);
 }
 
-function client(tables: Record<string, Builder>): SupabaseClient {
+function client(
+  tables: Record<string, Builder>,
+  storage?: unknown,
+): SupabaseClient {
   return {
     from: vi.fn((name: string) => tables[name]),
+    ...(storage ? { storage } : {}),
   } as unknown as SupabaseClient;
 }
 
@@ -293,5 +298,84 @@ describe("updateNoteBlockContent", () => {
     await expect(
       updateNoteBlockContent(client({ note_blocks: blocks }), "b1", {}),
     ).rejects.toThrow("boom");
+  });
+});
+
+describe("deleteNote", () => {
+  const AUDIO_ROW = ok({ audio_url: "user-1/abc.webm" });
+
+  function storageStub(removeResult: { data: unknown; error: unknown }) {
+    const remove = vi.fn(async () => removeResult);
+    return {
+      remove,
+      from: vi.fn(() => ({ remove })),
+    };
+  }
+
+  it("reads the audio path, deletes the row, then removes the object", async () => {
+    const notes = builder(AUDIO_ROW, ok(null));
+    const storage = storageStub(ok(null));
+
+    await deleteNote(client({ notes }, storage), "note-1");
+
+    // Path read BEFORE the delete — after it the row (and its path) is gone.
+    const selectCalls = callsTo(notes, "select");
+    const deleteCalls = notes.calls.map(([name]) => name);
+    expect(deleteCalls.indexOf("delete")).toBeGreaterThan(
+      deleteCalls.indexOf("select"),
+    );
+    expect(selectCalls).toEqual([["audio_url"]]);
+    expect(callsTo(notes, "delete")).toEqual([[]]);
+    expect(callsTo(notes, "eq")).toContainEqual(["id", "note-1"]);
+    expect(storage.from).toHaveBeenCalledWith("note-audio");
+    expect(storage.remove).toHaveBeenCalledWith(["user-1/abc.webm"]);
+  });
+
+  it("deletes fine when the note has no audio", async () => {
+    const notes = builder(ok({ audio_url: null }), ok(null));
+    const storage = storageStub(ok(null));
+
+    await deleteNote(client({ notes }, storage), "note-1");
+
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it("leaves legacy full-URL audio rows alone (nothing in storage to remove)", async () => {
+    const notes = builder(
+      ok({ audio_url: "https://supabase.co/storage/v1/signed" }),
+      ok(null),
+    );
+    const storage = storageStub(ok(null));
+
+    await deleteNote(client({ notes }, storage), "note-1");
+
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it("still succeeds when storage cleanup fails — the row is already gone", async () => {
+    const notes = builder(AUDIO_ROW, ok(null));
+    const storage = storageStub({ data: null, error: { message: "glitch" } });
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    try {
+      await expect(
+        deleteNote(client({ notes }, storage), "note-1"),
+      ).resolves.toBeUndefined();
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("throws when the row delete itself fails", async () => {
+    const notes = builder(AUDIO_ROW, { data: null, error: { message: "rls" } });
+    const storage = storageStub(ok(null));
+
+    await expect(
+      deleteNote(client({ notes }, storage), "note-1"),
+    ).rejects.toThrow("rls");
+    expect(storage.remove).not.toHaveBeenCalled();
   });
 });

@@ -364,4 +364,90 @@ describe("RecordScreen", () => {
       expect(screen.getByText("The derivative")).toBeInTheDocument();
     });
   });
+
+  describe("persistence", () => {
+    const NOTE = {
+      title: "The derivative",
+      summary: "A derivative is the instantaneous rate of change.",
+      tags: ["derivative"],
+      todos: [],
+      educational: {
+        isEducational: false,
+        score: 0,
+        signals: [],
+        counterSignals: [],
+      },
+      studyGuide: null,
+      flashcards: null,
+      errors: [],
+    };
+
+    const recordThenStop = async (
+      user: ReturnType<typeof userEvent.setup>,
+      h: ReturnType<typeof harness>,
+    ) => {
+      await startRecording(user);
+      // A chunk makes stop() assemble the recording and kick off the upload.
+      h.emitChunk(new Blob(["audio-bytes"], { type: "audio/webm" }));
+      h.emitFinal("A derivative is defined as a rate of change.");
+      await user.click(screen.getByRole("button", { name: /stop recording/i }));
+    };
+
+    it("saves the storage path from the uploader, not a signed URL", async () => {
+      const user = userEvent.setup();
+      const h = harness();
+      const requestSaveNote = vi.fn(async () => ({
+        noteId: "note-1",
+        warnings: [],
+      }));
+      const uploadRecordingAudio = vi.fn(async () => ({
+        path: "user-1/abc.webm",
+      }));
+
+      render(
+        <RecordScreen
+          {...h.props}
+          requestSaveNote={requestSaveNote}
+          uploadRecordingAudio={uploadRecordingAudio}
+          requestFinalization={vi.fn(async () => NOTE)}
+        />,
+      );
+
+      await recordThenStop(user, h);
+
+      await screen.findByText(/Saved to your notes/i);
+      expect(uploadRecordingAudio).toHaveBeenCalledTimes(1);
+      expect(requestSaveNote).toHaveBeenCalledWith(
+        expect.objectContaining({ audioUrl: "user-1/abc.webm" }),
+      );
+    });
+
+    it("warns when the recording was too large to save audio for", async () => {
+      const user = userEvent.setup();
+      const h = harness();
+      const requestSaveNote = vi.fn(async () => ({
+        noteId: "note-1",
+        warnings: [],
+      }));
+      const uploadRecordingAudio = vi.fn(async () => ({
+        skipped: "too-large" as const,
+      }));
+
+      render(
+        <RecordScreen
+          {...h.props}
+          requestSaveNote={requestSaveNote}
+          uploadRecordingAudio={uploadRecordingAudio}
+          requestFinalization={vi.fn(async () => NOTE)}
+        />,
+      );
+
+      await recordThenStop(user, h);
+
+      expect(await screen.findByText(/Some parts didn't fully save/i));
+      expect(requestSaveNote).toHaveBeenCalledWith(
+        expect.objectContaining({ audioUrl: null }),
+      );
+    });
+  });
 });

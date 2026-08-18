@@ -6,6 +6,8 @@ export interface SaveNoteRequest {
   blocks: StructuredBlock[];
   finalizedNote: FinalizedNote;
   durationSeconds?: number;
+  /** Storage path of the recording (see SaveNoteInput.audioUrl). */
+  audioUrl?: string | null;
   folderId?: string | null;
 }
 
@@ -54,6 +56,8 @@ export const requestSaveNote: RequestSaveNote = async (input) => {
 
 const UPDATE_ERROR = "We couldn't save that change. Please try again.";
 
+const DELETE_ERROR = "We couldn't delete that note. Please try again.";
+
 export type RequestUpdateTitle = (noteId: string, title: string) => Promise<void>;
 
 /** Browser-side caller for `PATCH /api/notes/[noteId]`. */
@@ -69,6 +73,23 @@ export const requestUpdateTitle: RequestUpdateTitle = async (noteId, title) => {
       typeof body === "object" && body !== null && "error" in body
         ? String((body as { error: unknown }).error)
         : UPDATE_ERROR;
+    throw new Error(message);
+  }
+};
+
+export type RequestDeleteNote = (noteId: string) => Promise<void>;
+
+/** Browser-side caller for `DELETE /api/notes/[noteId]`. */
+export const requestDeleteNote: RequestDeleteNote = async (noteId) => {
+  const response = await fetch(`/api/notes/${noteId}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : DELETE_ERROR;
     throw new Error(message);
   }
 };

@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/supabase/server";
 import { finalizeNote } from "@/lib/finalize";
+import { resolveFinalizeOverrides } from "@/lib/finalize/llm";
 import {
   parseRawTodos,
   parseStructuredBlocks,
@@ -11,6 +12,10 @@ export const dynamic = "force-dynamic";
  * Runs the finalization pass over a finished recording and returns the
  * artifacts. Stateless by design: the client takes the finalized note it gets
  * back and posts it to `POST /api/notes`, which is what writes to the database.
+ *
+ * When a Groq text key is configured, title, summary and tags are generated
+ * by the model (falling back to the extractive stubs per-artifact on any
+ * failure); with no key the pass runs entirely on the stubs.
  */
 
 /** Roughly 12 hours of speech; past this something is wrong with the client. */
@@ -62,11 +67,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const note = await finalizeNote({
-      transcript,
-      blocks: parseStructuredBlocks(blocks),
-      todos: parseRawTodos(todos),
-    });
+    const note = await finalizeNote(
+      {
+        transcript,
+        blocks: parseStructuredBlocks(blocks),
+        todos: parseRawTodos(todos),
+      },
+      resolveFinalizeOverrides(),
+    );
 
     return Response.json({ note });
   } catch (error) {

@@ -7,7 +7,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Status = "idle" | "submitting" | "success" | "error";
 
-export function SignInForm({ initialError }: { initialError?: string }) {
+export function SignInForm({
+  initialError,
+}: {
+  initialError?: string;
+}) {
   const inputId = useId();
   const messageId = useId();
   const [email, setEmail] = useState("");

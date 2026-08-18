@@ -1,7 +1,11 @@
 "use client";
 
 import type { NoteDetail } from "@/lib/notes/types";
-import { requestUpdateBlock, requestUpdateTitle } from "@/lib/notes/client";
+import {
+  requestDeleteNote,
+  requestUpdateBlock,
+  requestUpdateTitle,
+} from "@/lib/notes/client";
 import { NoteEditor } from "./note-editor";
 
 export function NoteEditorPage({ note }: { note: NoteDetail }) {
@@ -12,6 +16,7 @@ export function NoteEditorPage({ note }: { note: NoteDetail }) {
       onUpdateBlock={(blockId, content) =>
         requestUpdateBlock(note.id, blockId, content)
       }
+      onDeleteNote={(noteId) => requestDeleteNote(noteId)}
     />
   );
 }
