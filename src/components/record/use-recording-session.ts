@@ -15,7 +15,11 @@ import {
   type SttSession,
 } from "@/lib/stt";
 import { detectChart, detectLatex, detectMermaid } from "@/lib/structure/detectors";
-import { appendSegment, cleanTranscript } from "@/lib/structure/transcript";
+import {
+  appendSegment,
+  cleanTranscript,
+  finalizeTranscript,
+} from "@/lib/structure/transcript";
 import {
   createSummaryScheduler,
   type Summarize,
@@ -328,6 +332,9 @@ export function useRecordingSession(
     await summaryRef.current?.flush();
     summaryRef.current?.dispose();
     summaryRef.current = null;
+
+    transcriptRef.current = finalizeTranscript(transcriptRef.current);
+    setTranscript(transcriptRef.current);
 
     setPartial("");
     setStatus("idle");

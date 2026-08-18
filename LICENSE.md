@@ -1,15 +1,15 @@
-ISO NORD CA Commercial & Source-Available License
-Version: 1.0
-License Identifier: LicenseRef-ISO-NORD-CA-1.0
-Effective Date: August 3, 2026
-Licensor: ISO NORD CA, operated by Théodore Beaupré
+NORD LABS Commercial & Source-Available License
+Version: 1.1
+License Identifier: LicenseRef-NORD-LABS-1.1
+Effective Date: August 15, 2026
+Licensor: NORD LABS (a division of ISO NORD), operated by Théodore Beaupré
 Contact: info@theo-picture.com
-Official Repository: https://github.com/iso-nord-ca/folia
+Official Repository: https://github.com/NORD-LABS/folia
 
 Copyright Notice
-Copyright © 2026 Théodore Beaupré, operating as ISO NORD CA.
+Copyright © 2026 Théodore Beaupré, operating as NORD LABS (a division of ISO NORD).
 All rights reserved.
-The name ISO NORD, the name ISO NORD CA, associated logos, visual identities, designs, documentation, software, media, and other proprietary materials are protected to the extent provided by applicable intellectual property law.
+The name NORD LABS, the name ISO NORD, associated logos, visual identities, designs, documentation, software, media, and other proprietary materials are protected to the extent provided by applicable intellectual property law.
 
 Plain English Summary
 This summary is provided only for convenience. It does not replace or modify the Legal Terms below.
@@ -17,10 +17,10 @@ You may
 View the publicly accessible Source Materials through GitHub.
 Fork a public repository through GitHub only to the extent permitted by GitHub's functionality and Terms of Service.
 Review the Source Materials for evaluation, security research, or the preparation of a proposed contribution.
-Submit a contribution to ISO NORD CA for possible inclusion in the Software.
+Submit a contribution to NORD LABS for possible inclusion in the Software.
 Request separate written permission for commercial, educational, research, distribution, modification, or other uses.
 You may not
-Without prior written permission from ISO NORD CA, you may not:
+Without prior written permission from NORD LABS, you may not:
 Use the Software in production.
 use the Software commercially;
 copy or redistribute the Software;
@@ -32,17 +32,17 @@ train, fine-tune, test, benchmark, validate, or improve an artificial-intelligen
 place the Source Materials into an AI or machine-learning dataset;
 scrape or systematically extract the Source Materials;
 bypass security, access-control, licensing, or technological protection measures;
-use ISO NORD CA's names, branding, logos, or visual identity; or
-imply that ISO NORD CA endorses, sponsors, or is affiliated with you.
+use NORD LABS's or ISO NORD's names, branding, logos, or visual identity; or
+imply that NORD LABS endorses, sponsors, or is affiliated with you.
 Important
 This is a proprietary source-available licence. It is not an open-source licence, a free-software licence, or a public-domain dedication.
-Unless ISO NORD CA gives you separate written permission, viewing the Source Materials does not give you the right to use, modify, distribute, sell, or deploy them.
+Unless NORD LABS gives you separate written permission, viewing the Source Materials does not give you the right to use, modify, distribute, sell, or deploy them.
 
 Short README Notice
 Proprietary Software
-Copyright © 2026 Théodore Beaupré, operating as ISO NORD CA. All rights reserved.
+Copyright © 2026 Théodore Beaupré, operating as NORD LABS (a division of ISO NORD). All rights reserved.
 This repository is made available for limited viewing and evaluation only. It is not open source.
-No permission is granted to use, copy, modify, distribute, deploy, sell, sublicense, reverse engineer, scrape, or use this repository for artificial-intelligence or machine-learning training except where expressly authorized in writing by ISO NORD CA or unavoidably permitted by applicable law.
+No permission is granted to use, copy, modify, distribute, deploy, sell, sublicense, reverse engineer, scrape, or use this repository for artificial-intelligence or machine-learning training except where expressly authorized in writing by NORD LABS or unavoidably permitted by applicable law.
 Public GitHub repositories remain subject to GitHub's Terms of Service, including GitHub's platform-level viewing and forking permissions.
 Commercial and other licensing requests: info@theo-picture.com
 Full terms: LICENSE.md
@@ -86,8 +86,8 @@ Clause Commentary
 
 1. Definitions
 1.1 "Licensor"
-"Licensor" means Théodore Beaupré, operating under the name ISO NORD CA, and any lawful successor or authorized assignee of the relevant intellectual-property rights.
-The use of "ISO NORD CA" in this Licence does not, by itself, represent that ISO NORD CA is incorporated or possesses a particular legal form.
+"Licensor" means Théodore Beaupré, operating under the name NORD LABS, a division of ISO NORD, and any lawful successor or authorized assignee of the relevant intellectual-property rights.
+The use of "NORD LABS" in this Licence does not, by itself, represent that NORD LABS is incorporated or possesses a particular legal form.
 1.2 "You"
 "You" means any natural person or legal entity that accesses, views, receives, downloads, forks, copies, evaluates, modifies, contributes to, or otherwise interacts with the Source Materials.
 1.3 "Software"
@@ -139,7 +139,7 @@ publicly release modified versions;
 use it commercially;
 remove this Licence;
 change the applicable licence; or
-represent the fork as an independent or authorized ISO NORD CA product.
+represent the fork as an independent or authorized NORD LABS product.
 4.3 Platform Terms
 Nothing in this Licence limits rights that the Licensor has expressly granted to GitHub under a separate binding agreement.
 Where a direct conflict exists between this Licence and rights necessarily granted to GitHub for operation of its service, the applicable agreement between the Licensor and GitHub governs only that relationship and only to the extent of the conflict.
@@ -182,8 +182,8 @@ perform retrieval-augmented generation or similar persistent indexing using the 
 infer or reproduce substantial portions of the Source Materials through automated model outputs;
 submit non-public Source Materials to a third-party AI provider; or
 use automated scraping, crawling, harvesting, or extraction to obtain Source Materials for AI-related purposes.
-7.2 Authorized ISO NORD CA Work
-This section does not prevent the Licensor or a person specifically authorized by the Licensor from using approved AI-assisted development tools on behalf of ISO NORD CA, subject to applicable confidentiality, privacy, security, and provider terms.
+7.2 Authorized NORD LABS Work
+This section does not prevent the Licensor or a person specifically authorized by the Licensor from using approved AI-assisted development tools on behalf of NORD LABS, subject to applicable confidentiality, privacy, security, and provider terms.
 7.3 GitHub Relationship
 This section governs users of the Source Materials but does not purport to revoke rights separately granted by the Licensor to GitHub or its affiliates under binding platform terms.
 7.4 Statutory Exceptions
@@ -271,9 +271,9 @@ Nothing in this Licence represents that moral rights are assignable where applic
 13. Trademarks and Brand Assets
 13.1 No Trademark Licence
 No right or licence is granted to use:
+NORD LABS;
 ISO NORD;
-ISO NORD CA;
-any ISO NORD logo;
+any NORD LABS or ISO NORD logo;
 product names;
 service names;
 slogans;
@@ -285,8 +285,8 @@ other brand identifiers.
 You must not:
 imply endorsement, sponsorship, certification, partnership, or affiliation;
 register a confusingly similar business name, trademark, domain name, social-media identifier, package name, or application name;
-use ISO NORD CA branding in a fork or Derivative Work; or
-present modified Software as an official ISO NORD CA release.
+use NORD LABS branding in a fork or Derivative Work; or
+present modified Software as an official NORD LABS release.
 13.3 Referential Use
 Truthful referential use that is protected by applicable law is not prohibited, provided it does not create confusion or imply endorsement.
 
@@ -333,7 +333,7 @@ Upon termination, You must immediately:
 stop all use of the Source Materials;
 stop distributing or making the Source Materials available;
 delete unauthorized copies under Your control;
-cease use of ISO NORD CA branding; and
+cease use of NORD LABS branding; and
 certify deletion if reasonably requested by the Licensor.
 Sections concerning ownership, restrictions, contributions, moral rights, trademarks, warranties, liability, indemnification, governing law, and interpretation survive termination where their nature requires survival.
 Termination does not limit accrued rights, claims, or remedies.
@@ -453,9 +453,9 @@ The Licensor may publish revised versions for future releases.
 A revised version does not retroactively replace the licence governing an earlier copy unless the applicable parties validly agree to that replacement.
 30.3 Version Identifier
 This version may be identified as:
-ISO-NORD-CA-1.0
+NORD-LABS-1.1
 For package metadata that supports custom licences, the recommended identifier is:
-LicenseRef-ISO-NORD-CA-1.0
+LicenseRef-NORD-LABS-1.1
 For npm packages that are not intended for public licensing or publication, the Licensor may additionally use:
 {
   "private": true,
@@ -463,11 +463,11 @@ For npm packages that are not intended for public licensing or publication, the 
 }
 
 31. Language
-This document is the English version of the ISO NORD CA Commercial & Source-Available License.
+This document is the English version of the NORD LABS Commercial & Source-Available License.
 Where Québec law requires a French version to be provided before a party may agree to an English version, the Licensor must provide the required French version and obtain any required express language choice.
 The parties may agree to be bound by the English version only where permitted by applicable law and after satisfying any mandatory French-language requirements.
 The Licensor should maintain a corresponding French version identified as:
-ISO-NORD-CA-1.0-FR
+NORD-LABS-1.1-FR
 
 32. Interpretation
 32.1 Headings
@@ -485,6 +485,9 @@ The Plain English Summary and Short README Notice are informational only.
 If they conflict with the Legal Terms, the Legal Terms govern.
 
 33. Version History
+Version 1.1 — August 15, 2026
+Licensor brand renamed from ISO NORD CA to NORD LABS, a division of ISO NORD. Repository URLs updated to the nord-labs GitHub organization. Substantive terms unchanged from Version 1.0.
+
 Version 1.0 — August 3, 2026
 Initial release.
 Major subjects covered:
@@ -517,16 +520,16 @@ A public GitHub repository is subject to GitHub's platform terms.
 The licence therefore recognizes unavoidable GitHub viewing and forking functionality without turning that platform permission into a general right to deploy or distribute the Software.
 34.4 Artificial-Intelligence Restrictions
 The AI section is intended to prohibit third parties from using the Source Materials as training, testing, benchmarking, embedding, or dataset material.
-It includes a limited exception so that ISO NORD CA may authorize AI-assisted development internally.
+It includes a limited exception so that NORD LABS may authorize AI-assisted development internally.
 34.5 Contributions
 The contribution clause grants the Licensor broad rights to use submitted Contributions.
-It does not automatically transfer ownership. A separate signed contributor agreement should be used when ISO NORD CA requires exclusive ownership or a formal copyright assignment.
+It does not automatically transfer ownership. A separate signed contributor agreement should be used when NORD LABS requires exclusive ownership or a formal copyright assignment.
 34.6 Moral Rights
 Canadian law distinguishes copyright ownership from moral rights.
 The clause uses a waiver and non-assertion structure rather than stating that moral rights are assigned.
 34.7 Trademark Protection
 Copyright ownership in software does not automatically provide permission to use the project's brand.
-The trademark section separately protects ISO NORD CA's names, logos, and identity.
+The trademark section separately protects NORD LABS's names, logos, and identity.
 34.8 Warranty and Liability Clauses
 The Source Materials are provided without promises concerning performance or suitability.
 The limitation clause includes exceptions because certain liabilities cannot legally be excluded, particularly in cases involving intentional or gross fault or other mandatory legal protections.
@@ -541,7 +544,7 @@ A private Repository offers stronger practical control than a public source-avai
 This Licence does not prevent copies, forks, screenshots, downloads, or other access already allowed by a platform or obtained before a Repository becomes private.
 
 End of Licence
-ISO NORD CA Commercial & Source-Available License v1.0
-Identifier: LicenseRef-ISO-NORD-CA-1.0
-Effective Date: August 3, 2026
-Copyright © 2026 Théodore Beaupré, operating as ISO NORD CA. All rights reserved.
+NORD LABS Commercial & Source-Available License v1.1
+Identifier: LicenseRef-NORD-LABS-1.1
+Effective Date: August 15, 2026
+Copyright © 2026 Théodore Beaupré, operating as NORD LABS (a division of ISO NORD). All rights reserved.

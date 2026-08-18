@@ -4,6 +4,14 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import type { NoteBlock, NoteDetail } from "@/lib/notes/types";
 import { AudioPlayer } from "./audio-player";
+import {
+  ChartRender,
+  LatexRender,
+  MermaidRender,
+  renderKatex,
+} from "@/components/record/blocks";
+import { AppHeader } from "@/components/app-header";
+import { IconArrowLeft, IconPlay } from "@/components/icons";
 
 export interface NoteEditorProps {
   note: NoteDetail;
@@ -51,13 +59,20 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl gap-10 px-6 pb-24 pt-12">
-      <div className="min-w-0 flex-1">
-        <Link href="/notes" className="text-sm text-stone-400 hover:text-sage-700">
-          ← Back to your notes
-        </Link>
+    <main className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
+      <AppHeader />
 
-        <div className="mt-4">
+      <div className="mt-8 flex gap-10">
+        <div className="min-w-0 flex-1">
+          <Link
+            href="/notes"
+            className="group inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-stone-500 transition-colors duration-200 ease-out hover:text-sage-800"
+          >
+            <IconArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:-translate-x-0.5" />
+            Back to your notes
+          </Link>
+
+        <div className="mt-6">
           {editingTitle ? (
             <div>
               <label htmlFor="note-title" className="sr-only">
@@ -76,7 +91,7 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
                   }
                 }}
                 autoFocus
-                className="w-full rounded-lg border border-sage-300 px-2 py-1 font-serif text-3xl text-stone-900 focus:outline-none"
+                className="w-full rounded-lg border border-sage-300 bg-canvas-raised px-3 py-1.5 font-serif text-3xl tracking-[-0.01em] text-stone-900 shadow-sm focus:border-sage-500 focus:outline-none"
               />
             </div>
           ) : (
@@ -86,7 +101,7 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
                 setTitleDraft(title);
                 setEditingTitle(true);
               }}
-              className="rounded-lg px-2 py-1 text-left font-serif text-3xl text-stone-900 transition hover:bg-stone-100"
+              className="-ml-2 rounded-lg px-2 py-1 text-left font-serif text-3xl tracking-[-0.01em] text-stone-900 transition-colors duration-150 ease-out hover:bg-sage-50"
               aria-label="Edit title"
             >
               {title}
@@ -99,7 +114,7 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
           )}
         </div>
 
-        <p className="mt-2 text-xs text-stone-400">
+        <p className="tnum mt-2 text-xs text-stone-400">
           {formatDate(note.createdAt)}
           {note.durationSeconds ? ` · ${formatDuration(note.durationSeconds)}` : ""}
         </p>
@@ -135,18 +150,19 @@ export function NoteEditor({ note, onUpdateTitle, onUpdateBlock }: NoteEditorPro
             />
           ))}
         </div>
-      </div>
-
-      <aside className="hidden w-64 shrink-0 lg:block" aria-label="Note assistant">
-        <div className="rounded-2xl border border-stone-200/70 bg-canvas-raised p-4">
-          <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
-            Assistant
-          </h2>
-          <p className="mt-2 font-note text-sm leading-relaxed text-stone-500">
-            Ask Folia about this note — coming soon.
-          </p>
         </div>
-      </aside>
+
+        <aside className="hidden w-64 shrink-0 lg:block" aria-label="Note assistant">
+          <div className="sticky top-10 rounded-2xl border border-stone-200/70 bg-canvas-raised p-4">
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
+              Assistant
+            </h2>
+            <p className="mt-2 font-note text-sm leading-relaxed text-stone-500">
+              Ask Folia about this note — coming soon.
+            </p>
+          </div>
+        </aside>
+      </div>
     </main>
   );
 }
@@ -175,9 +191,10 @@ function EditableBlock({
             <button
               type="button"
               onClick={() => onSeek(block.timestampStart)}
-              className="mt-1 shrink-0 rounded-full border border-stone-200 px-2 py-0.5 text-[11px] text-stone-500 hover:border-sage-400 hover:text-sage-700"
+              className="tnum group/timestamp mt-1 inline-flex shrink-0 items-center gap-1 rounded-full border border-stone-200 px-2.5 py-0.5 text-[11px] text-stone-500 transition-colors duration-150 ease-out hover:border-sage-400 hover:text-sage-700"
               aria-label={`Play from ${formatDuration(block.timestampStart)}`}
             >
+              <IconPlay className="h-2.5 w-2.5 opacity-70 transition-opacity duration-150 group-hover/timestamp:opacity-100" />
               {formatDuration(block.timestampStart)}
             </button>
           )}
@@ -246,7 +263,14 @@ function EditableBlock({
                   );
                   await onSave?.({ items });
                 }}
-                className="mt-1 h-4 w-4 shrink-0 accent-sage-600"
+                className="mt-[3px] h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-[5px] border-[1.5px] border-stone-300 bg-canvas-raised transition-colors duration-150 ease-out checked:border-sage-600 checked:bg-sage-600 hover:border-sage-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
+                style={{
+                  backgroundImage:
+                    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.4 3.4L13 4.7'/%3E%3C/svg%3E\")",
+                  backgroundSize: "10px 10px",
+                  backgroundPosition: "center",
+                  backgroundRepeat: "no-repeat",
+                }}
               />
               <span
                 className={`font-note text-[15px] leading-snug ${
@@ -266,9 +290,9 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.formula}>
         {heading}
-        <pre className="mt-2 overflow-x-auto rounded-xl border border-stone-200/70 bg-canvas-raised p-4 text-sm text-stone-700">
-          {block.content.source}
-        </pre>
+        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+          <LatexRender html={renderKatex(block.content.source)} source={block.content.source} />
+        </div>
       </section>
     );
   }
@@ -277,9 +301,9 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.diagram}>
         {heading}
-        <pre className="mt-2 overflow-x-auto rounded-xl border border-stone-200/70 bg-canvas-raised p-4 text-xs text-stone-500">
-          {block.content.source}
-        </pre>
+        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+          <MermaidRender source={block.content.source} />
+        </div>
       </section>
     );
   }
@@ -288,13 +312,9 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.chart}>
         {heading}
-        <ul className="mt-2 space-y-1">
-          {block.content.points.map((point) => (
-            <li key={point.label} className="text-sm text-stone-700">
-              {point.label}: {point.value}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+          <ChartRender points={block.content.points} />
+        </div>
       </section>
     );
   }
@@ -345,7 +365,7 @@ function EditableText({
           setDraft(value);
           setEditing(true);
         }}
-        className={`${className} block w-full rounded-lg px-2 py-1 text-left transition hover:bg-stone-100`}
+        className={`${className} block w-full rounded-lg px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-sage-50`}
       >
         {value}
       </button>
@@ -364,7 +384,7 @@ function EditableText({
       onBlur={commit}
       autoFocus
       rows={Math.max(2, Math.ceil(draft.length / 60))}
-      className={`${className} w-full resize-y rounded-lg border border-sage-300 px-2 py-1 focus:outline-none`}
+      className={`${className} w-full resize-y rounded-lg border border-sage-300 bg-canvas-raised px-3 py-2 shadow-sm focus:border-sage-500 focus:outline-none`}
     />
   );
 }

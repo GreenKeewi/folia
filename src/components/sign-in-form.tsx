@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { IconCheck } from "@/components/icons";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -57,8 +58,9 @@ export function SignInForm({ initialError }: { initialError?: string }) {
     return (
       <div
         role="status"
-        className="rounded-xl border border-sage-200 bg-sage-50/70 px-5 py-4 text-sage-900"
+        className="folia-pop flex items-start gap-3 rounded-xl border border-sage-200 bg-sage-50/70 px-5 py-4 text-sage-900"
       >
+        <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-sage-600" />
         <p className="font-medium">{message}</p>
       </div>
     );
@@ -80,12 +82,12 @@ export function SignInForm({ initialError }: { initialError?: string }) {
         disabled={isSubmitting}
         aria-invalid={status === "error"}
         aria-describedby={status === "error" ? messageId : undefined}
-        className="h-12 w-full rounded-xl border border-stone-300/80 bg-white/80 px-4 text-base text-stone-900 shadow-sm outline-none transition placeholder:text-stone-400 focus:border-sage-500 focus:ring-2 focus:ring-sage-500/30 disabled:opacity-60"
+        className="h-12 w-full rounded-xl border border-stone-300/80 bg-white/80 px-4 text-base text-stone-900 shadow-sm outline-none transition-[border-color,box-shadow] duration-200 ease-out placeholder:text-stone-400 focus:border-sage-500 focus:ring-2 focus:ring-sage-500/30 disabled:opacity-60"
       />
       <button
         type="submit"
         disabled={isSubmitting}
-        className="mt-3 h-12 w-full rounded-xl bg-gradient-to-b from-sage-500 to-sage-700 px-6 text-base font-medium text-white shadow-[0_1px_0_0_rgba(255,255,255,0.25)_inset,0_8px_20px_-6px_rgba(74,103,79,0.55)] transition hover:from-sage-600 hover:to-sage-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 disabled:cursor-not-allowed disabled:opacity-70"
+        className="mt-3 h-12 w-full rounded-xl bg-gradient-to-b from-sage-600 to-sage-800 px-6 text-base font-medium text-white shadow-[0_1px_0_0_rgba(255,255,255,0.25)_inset,0_8px_20px_-6px_rgba(63,83,59,0.55)] transition-[transform,box-shadow,background] duration-200 ease-out hover:from-sage-700 hover:to-sage-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
       >
         {isSubmitting ? "Sending…" : "Send sign-in link"}
       </button>
