@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { transcript, blocks, finalizedNote, durationSeconds, folderId } =
+  const { transcript, blocks, finalizedNote, durationSeconds, audioUrl, folderId } =
     body as Record<string, unknown>;
 
   if (typeof transcript !== "string" || !isFinalizedNote(finalizedNote)) {
@@ -56,6 +56,7 @@ export async function POST(request: Request) {
       finalizedNote,
       durationSeconds:
         typeof durationSeconds === "number" ? durationSeconds : undefined,
+      audioUrl: typeof audioUrl === "string" ? audioUrl : null,
       folderId: typeof folderId === "string" ? folderId : null,
     });
 

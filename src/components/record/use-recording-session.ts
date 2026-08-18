@@ -34,6 +34,10 @@ import {
   requestSaveNote as defaultRequestSaveNote,
   type RequestSaveNote,
 } from "@/lib/notes/client";
+import {
+  uploadRecordingAudio as defaultUploadRecordingAudio,
+  type UploadRecordingAudio,
+} from "@/lib/audio/upload";
 import type { StructuredBlock, TodoItem } from "./types";
 
 export type RecordingStatus = "idle" | "starting" | "recording" | "stopping";
@@ -51,6 +55,8 @@ export interface RecordingSessionOptions {
   requestFinalization?: RequestFinalization;
   /** Injectable so tests and future callers can swap the save transport. */
   requestSaveNote?: RequestSaveNote;
+  /** Injectable so tests and future callers can swap the audio upload transport. */
+  uploadRecordingAudio?: UploadRecordingAudio;
 }
 
 export interface RecordingSession {
@@ -108,6 +114,12 @@ export function useRecordingSession(
   const recorderRef = useRef<AudioRecorder | null>(null);
   const sessionRef = useRef<SttSession | null>(null);
   const transcriptRef = useRef("");
+  // Raw chunks as emitted by the recorder (the same ones sent to STT), kept
+  // so the full recording can be reassembled and uploaded once stop()
+  // settles. These are continuation fragments of one MediaRecorder
+  // instance, so concatenating them reproduces one playable file.
+  const audioChunksRef = useRef<Blob[]>([]);
+  const audioUploadRef = useRef<Promise<Awaited<ReturnType<UploadRecordingAudio>>> | null>(null);
   // These refs, not the state, are the source of truth: `stop` reads them
   // without being re-created on every ingested utterance.
   const todosRef = useRef<TodoItem[]>([]);
@@ -175,15 +187,34 @@ export function useRecordingSession(
       ? Math.round((Date.now() - startedAtRef.current) / 1000)
       : undefined;
 
+    // Runs concurrently with finalization (started back in stop()), so by
+    // the time we get here the upload has often already settled.
+    const upload = audioUploadRef.current
+      ? await audioUploadRef.current.catch(() => null)
+      : null;
+    // { skipped: "too-large" } means the recording exceeded the storage
+    // upload cap — surfaced as a warning rather than a silent no-audio
+    // note, since the user should know playback wasn't saved and why.
+    const tooLarge = upload !== null && !("path" in upload);
+    const audioUrl = upload !== null && "path" in upload ? upload.path : null;
+
     try {
       const result = await requestSaveNote({
         transcript: transcriptRef.current,
         blocks: blocksRef.current,
         finalizedNote: note,
         durationSeconds,
+        audioUrl,
       });
       setSavedNoteId(result.noteId);
-      setSaveWarnings(result.warnings);
+      setSaveWarnings(
+        tooLarge
+          ? [
+              ...result.warnings,
+              "This recording was too long to save audio for — the note itself is safe.",
+            ]
+          : result.warnings,
+      );
       setSaveStatus("done");
     } catch (saveFailure) {
       setSaveError(
@@ -233,6 +264,8 @@ export function useRecordingSession(
     setSaveError(null);
     setSaveWarnings([]);
     startedAtRef.current = Date.now();
+    audioChunksRef.current = [];
+    audioUploadRef.current = null;
 
     const {
       providers = defaultSttProviders(),
@@ -261,6 +294,7 @@ export function useRecordingSession(
 
       recorderRef.current = await startRecorder({
         onChunk: (chunk) => {
+          audioChunksRef.current.push(chunk);
           void session.sendAudio(chunk).catch(() => {
             setError("Transcription is temporarily unavailable.");
           });
@@ -291,6 +325,20 @@ export function useRecordingSession(
 
     await recorder?.stop();
     await session?.stop();
+
+    // Kicked off here (not awaited) so it runs alongside finalization's LLM
+    // round trip rather than adding its own latency to save time.
+    if (audioChunksRef.current.length > 0) {
+      const { uploadRecordingAudio = defaultUploadRecordingAudio } =
+        optionsRef.current;
+      const fullRecording = new Blob(audioChunksRef.current, {
+        type: audioChunksRef.current[0].type || "audio/webm",
+      });
+      audioUploadRef.current = uploadRecordingAudio(fullRecording).catch(
+        () => null,
+      );
+    }
+
     // Final pass so the summary reflects everything that was said.
     await summaryRef.current?.flush();
     summaryRef.current?.dispose();
