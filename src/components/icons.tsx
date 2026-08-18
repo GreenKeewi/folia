@@ -178,6 +178,31 @@ export function IconCheck({ className }: { className?: string }) {
  * Trash can on the shared 16×16 grid: lid, handle, and a body with two
  * vertical slats — reads as "delete" at 14px without needing color.
  */
+export function IconFingerprint({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className={className}
+    >
+      <path d="M8 2.5c-1.6 0-3 .6-4 1.6" />
+      <path d="M12.4 4.7C11.4 3.3 9.8 2.5 8 2.5" />
+      <path d="M2.7 7.3c.2-1 .6-1.9 1.3-2.6" />
+      <path d="M13.3 8c0-1.2-.3-2.3-.9-3.3" />
+      <path d="M4.3 13c-.7-1.4-1-3-1-4.6" />
+      <path d="M11.7 8.4c0 1.8-.3 3.5-1 4.9" />
+      <path d="M8 5.6a3.2 3.2 0 0 0-3.2 3.2c0 1.5.3 2.9.9 4.2" />
+      <path d="M11.2 8.8c0 1.6-.2 3-.6 4.2" />
+      <path d="M8 8.1c-.4 0-.7.3-.7.7 0 1.6.2 3.1.7 4.5" />
+    </svg>
+  );
+}
+
 export function IconTrash({ className }: { className?: string }) {
   return (
     <svg
