@@ -1,6 +1,6 @@
 # Folia — Project Work Queue
 
-> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `4fcd18f`.
+> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `9028f84`.
 > This is the single canonical work queue for NORD-LABS/folia.
 > It replaces the untracked local `PROJECT_WORK.md` that had drifted from
 > reality — see "Reconciliation" at the bottom for what changed.
