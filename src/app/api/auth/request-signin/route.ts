@@ -58,11 +58,22 @@ export async function POST(request: Request) {
     return Response.json({ error: NOT_INVITED_MESSAGE }, { status: 403 });
   }
 
+  let emailRedirectTo: string;
+  try {
+    emailRedirectTo = `${trustedSiteUrl()}/auth/callback`;
+  } catch (error) {
+    console.error("Sign-in redirect URL resolution failed", error);
+    return Response.json(
+      { error: "Something went wrong. Please try again." },
+      { status: 500 },
+    );
+  }
+
   const { error: signInError } = await supabase.auth.signInWithOtp({
     email: normalizedEmail,
     options: {
       shouldCreateUser: true,
-      emailRedirectTo: `${trustedSiteUrl()}/auth/callback`,
+      emailRedirectTo,
     },
   });
 
