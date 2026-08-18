@@ -51,4 +51,32 @@ describe("PasskeyButton", () => {
       await screen.findByRole("button", { name: /redirecting/i }),
     ).toBeDisabled();
   });
+
+  it("re-enables the button when signInWithOAuth resolves with an error", async () => {
+    const user = userEvent.setup();
+    signInWithOAuth.mockResolvedValue({ data: { url: null }, error: {} });
+
+    render(<PasskeyButton />);
+
+    await user.click(screen.getByRole("button", { name: /passkey/i }));
+
+    // No visible failure state — the button must come back so the email
+    // fallback above stays reachable.
+    expect(
+      await screen.findByRole("button", { name: /sign in with passkey/i }),
+    ).toBeEnabled();
+  });
+
+  it("re-enables the button when signInWithOAuth rejects", async () => {
+    const user = userEvent.setup();
+    signInWithOAuth.mockRejectedValue(new Error("network down"));
+
+    render(<PasskeyButton />);
+
+    await user.click(screen.getByRole("button", { name: /passkey/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /sign in with passkey/i }),
+    ).toBeEnabled();
+  });
 });
