@@ -97,11 +97,11 @@ export function NoteEditor({
   };
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
+    <main className="mx-auto w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
       <AppHeader />
 
-      <div className="mt-8 flex gap-10">
-        <div className="min-w-0 flex-1">
+      <div className="mt-8">
+        <div className="min-w-0">
           <Link
             href="/notes"
             className="group inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-stone-500 transition-colors duration-200 ease-out hover:text-sage-800"
@@ -202,17 +202,6 @@ export function NoteEditor({
           ))}
         </div>
         </div>
-
-        <aside className="hidden w-64 shrink-0 lg:block" aria-label="Note assistant">
-          <div className="sticky top-10 rounded-2xl border border-border-default bg-canvas-raised p-4">
-            <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
-              Assistant
-            </h2>
-            <p className="mt-2 font-note text-sm leading-relaxed text-stone-500">
-              Ask Folia about this note — coming soon.
-            </p>
-          </div>
-        </aside>
       </div>
     </main>
   );

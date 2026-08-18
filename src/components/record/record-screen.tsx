@@ -101,7 +101,7 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
   }, [transcript, partial, blocks.length, todos.length, summary]);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-6 pb-40 pt-10 sm:pt-16">
+    <main className="mx-auto flex w-full max-w-3xl flex-col px-6 pb-40 pt-10 sm:pt-16">
       <AppHeader />
 
       {error && (

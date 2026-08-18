@@ -281,7 +281,7 @@ export function NotesGallery({
   );
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
+    <div className="mx-auto w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
       <div className="mt-8">
         <div className="min-w-0 flex-1" aria-busy={isLoading}>
           <div className="flex flex-wrap items-center justify-between gap-4">

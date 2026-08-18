@@ -15,8 +15,6 @@ describe("Sidebar", () => {
         tags={TAGS}
         selectedTagIds={[]}
         onToggleTag={() => {}}
-        search=""
-        onSearchChange={() => {}}
         userEmail="a@b.com"
         collapsed={false}
         onToggleCollapsed={() => {}}
@@ -35,8 +33,6 @@ describe("Sidebar", () => {
         tags={TAGS}
         selectedTagIds={[]}
         onToggleTag={onToggleTag}
-        search=""
-        onSearchChange={() => {}}
         userEmail="a@b.com"
         collapsed={false}
         onToggleCollapsed={() => {}}
@@ -52,8 +48,6 @@ describe("Sidebar", () => {
         tags={[]}
         selectedTagIds={[]}
         onToggleTag={() => {}}
-        search=""
-        onSearchChange={() => {}}
         userEmail="a@b.com"
         collapsed={false}
         onToggleCollapsed={() => {}}
@@ -73,8 +67,6 @@ describe("Sidebar", () => {
         tags={[]}
         selectedTagIds={[]}
         onToggleTag={() => {}}
-        search=""
-        onSearchChange={() => {}}
         userEmail="a@b.com"
         collapsed={false}
         onToggleCollapsed={onToggleCollapsed}
@@ -90,8 +82,6 @@ describe("Sidebar", () => {
         tags={TAGS}
         selectedTagIds={[]}
         onToggleTag={() => {}}
-        search=""
-        onSearchChange={() => {}}
         userEmail="a@b.com"
         collapsed={true}
         onToggleCollapsed={() => {}}
