@@ -33,7 +33,14 @@ export default async function SignUpPage({
           you a sign-in link.
         </p>
         <div className="folia-rise folia-rise-2 mt-8">
-          <SignInForm initialError={error} />
+          {/* Hidden until the custom:pocket-id provider is configured in
+              Supabase and NEXT_PUBLIC_PASSKEY_LOGIN is set on the deploy —
+              flips the sign-in page from "email only" to "passkey + email
+              fallback" without any further code change. */}
+          <SignInForm
+            initialError={error}
+            showPasskey={process.env.NEXT_PUBLIC_PASSKEY_LOGIN === "true"}
+          />
         </div>
         <p className="folia-rise folia-rise-3 mt-8 text-center text-sm text-stone-500">
           <Link
