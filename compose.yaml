@@ -1,0 +1,53 @@
+# folia — local/staging compose profile
+#
+# Mirrors how devpush runs folia: one web container built from the repo
+# Dockerfile, env injected at runtime, traefik labels as the ingress
+# contract. For the real devpush deployment use the platform's app
+# definition instead — this file is for local verification and as the
+# reference shape.
+
+services:
+  folia-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Public (non-secret) values, inlined at build time by next build.
+        # Source them from the environment where compose runs:
+        #   export NEXT_PUBLIC_SUPABASE_URL=... etc.
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?set NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?set NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+    image: folia-web:local
+    restart: unless-stopped
+    env_file:
+      # Server-side secrets (service role, Groq, Speechmatics, Resend...).
+      # NEVER commit this file's contents; devpush injects these at deploy.
+      - path: .env.docker
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      # Secrets can also be set directly from the host environment:
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      SPEECHMATICS_API_KEY: ${SPEECHMATICS_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+    ports:
+      - "3000:3000"
+    labels:
+      # traefik ingress contract (devpush uses the same labels)
+      - traefik.enable=true
+      - traefik.http.routers.folia-web.rule=Host(`folia-staging.iso-nord.ca`)
+      - traefik.http.routers.folia-web.entrypoints=websecure
+      - traefik.http.routers.folia-web.tls.certresolver=letsencrypt
+      - traefik.http.services.folia-web.loadbalancer.server.port=3000
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

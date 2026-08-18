@@ -28,10 +28,10 @@ export function trustedSiteUrl(): string {
  * not the open-redirect risk that makes `trustedSiteUrl` strict.
  */
 export function metadataSiteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    "http://localhost:3000"
-  );
+  // Treat empty/whitespace as unset: container builds may run without
+  // NEXT_PUBLIC_* build args and must fall back, not crash on new URL("").
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  return raw ? raw.replace(/\/$/, "") : "http://localhost:3000";
 }
 
 // The signed-in landing page: returning users land in their notes gallery,
