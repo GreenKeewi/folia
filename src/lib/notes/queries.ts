@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mintRecordingAudioUrl } from "@/lib/audio/signed-url";
 import { noteSnippet } from "./blocks";
 import {
   toNoteBlock,
@@ -199,7 +200,7 @@ export async function getNote(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     durationSeconds: row.duration_seconds,
-    audioUrl: row.audio_url,
+    audioUrl: await mintRecordingAudioUrl(supabase, row.audio_url),
     folderId: row.folder_id,
     tags: ((tags.data ?? []) as { label: string }[]).map((tag) => tag.label),
     blocks: ((blocks.data ?? []) as NoteBlockRow[]).map(toNoteBlock),

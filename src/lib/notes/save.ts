@@ -9,10 +9,12 @@ export interface SaveNoteInput {
   finalizedNote: FinalizedNote;
   durationSeconds?: number;
   /**
-   * A signed Supabase Storage URL for the full recording, produced by
-   * `uploadRecordingAudio` (src/lib/audio/upload.ts). `null`/`undefined`
-   * when the upload failed or was skipped — the note still saves, just
-   * without playback (see AudioPlayer's no-audio state).
+   * Storage path (`<uid>/<uuid>.webm`) of the full recording in the private
+   * `note-audio` bucket, produced by `uploadRecordingAudio`
+   * (src/lib/audio/upload.ts). Signed playback URLs are minted per note
+   * view — never persisted. `null`/`undefined` when the upload failed or
+   * was skipped — the note still saves, just without playback (see
+   * AudioPlayer's no-audio state).
    */
   audioUrl?: string | null;
   folderId?: string | null;

@@ -3,24 +3,36 @@ import { createAnonClient } from "@/lib/supabase/client";
 const AUDIO_BUCKET = "note-audio";
 
 /**
- * `notes.audio_url` is a plain string the `<audio>` element reads directly
- * (see AudioPlayer), so rather than re-signing on every note view, we mint
- * one signed URL with a long expiry at upload time. The bucket is private —
- * recordings can contain sensitive speech — so a public URL isn't an option.
+ * `notes.audio_url` stores the object's storage PATH (`<uid>/<uuid>.webm`),
+ * never a signed URL. Signed URLs are minted per note view with a short
+ * expiry (see `mintRecordingAudioUrl` in src/lib/notes/queries.ts) so no
+ * long-lived bearer credential for a recording is ever persisted — the
+ * bucket is private because recordings can contain sensitive speech.
  */
-const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 365 * 10;
+export const RECORDING_AUDIO_BUCKET = AUDIO_BUCKET;
 
-export type UploadRecordingAudio = (blob: Blob) => Promise<string | null>;
+/**
+ * Supabase Storage objects are capped (50MB on the default tier); larger
+ * direct uploads are rejected by the platform. Skipping the upload up front
+ * surfaces "no audio" deterministically instead of a silent failure after a
+ * long upload attempt.
+ */
+export const MAX_RECORDING_BYTES = 50 * 1024 * 1024;
+
+export type UploadRecordingAudio = (
+  blob: Blob,
+) => Promise<{ path: string } | { skipped: "too-large" } | null>;
 
 /**
  * Uploads the full recording to Supabase Storage under the current user's
- * folder and returns a long-lived signed URL for the `notes.audio_url`
+ * folder and returns the object's storage path for the `notes.audio_url`
  * column. Best-effort: callers should treat a `null` result (auth lookup
- * failed, upload failed, signing failed) as "no audio" rather than failing
- * the whole note save over it.
+ * failed, upload failed, recording too large to keep) as "no audio" rather
+ * than failing the whole note save over it.
  */
 export const uploadRecordingAudio: UploadRecordingAudio = async (blob) => {
   if (blob.size === 0) return null;
+  if (blob.size > MAX_RECORDING_BYTES) return { skipped: "too-large" };
 
   const supabase = createAnonClient();
   const {
@@ -35,12 +47,7 @@ export const uploadRecordingAudio: UploadRecordingAudio = async (blob) => {
     .upload(path, blob, { contentType: blob.type || "audio/webm" });
   if (uploadError) return null;
 
-  const { data, error: signError } = await supabase.storage
-    .from(AUDIO_BUCKET)
-    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-  if (signError || !data) return null;
-
-  return data.signedUrl;
+  return { path };
 };
 
 function extensionFor(mimeType: string): string {

@@ -6,6 +6,7 @@ export interface SaveNoteRequest {
   blocks: StructuredBlock[];
   finalizedNote: FinalizedNote;
   durationSeconds?: number;
+  /** Storage path of the recording (see SaveNoteInput.audioUrl). */
   audioUrl?: string | null;
   folderId?: string | null;
 }

@@ -1,7 +1,8 @@
 -- Storage bucket for uploaded recording audio, backing `notes.audio_url`.
--- Private: recordings can contain sensitive speech, so the app mints a
--- long-lived signed URL at upload time (src/lib/audio/upload.ts) rather
--- than exposing objects publicly.
+-- Private: recordings can contain sensitive speech. `notes.audio_url`
+-- stores the object's storage PATH only; playback URLs are signed
+-- per note view with a short expiry (src/lib/audio/signed-url.ts), so no
+-- long-lived credential is ever persisted (see PR #10 review).
 insert into storage.buckets (id, name, public)
 values ('note-audio', 'note-audio', false)
 on conflict (id) do nothing;

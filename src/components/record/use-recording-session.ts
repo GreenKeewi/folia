@@ -119,7 +119,7 @@ export function useRecordingSession(
   // settles. These are continuation fragments of one MediaRecorder
   // instance, so concatenating them reproduces one playable file.
   const audioChunksRef = useRef<Blob[]>([]);
-  const audioUploadRef = useRef<Promise<string | null> | null>(null);
+  const audioUploadRef = useRef<Promise<Awaited<ReturnType<UploadRecordingAudio>>> | null>(null);
   // These refs, not the state, are the source of truth: `stop` reads them
   // without being re-created on every ingested utterance.
   const todosRef = useRef<TodoItem[]>([]);
@@ -189,9 +189,14 @@ export function useRecordingSession(
 
     // Runs concurrently with finalization (started back in stop()), so by
     // the time we get here the upload has often already settled.
-    const audioUrl = audioUploadRef.current
+    const upload = audioUploadRef.current
       ? await audioUploadRef.current.catch(() => null)
       : null;
+    // { skipped: "too-large" } means the recording exceeded the storage
+    // upload cap — surfaced as a warning rather than a silent no-audio
+    // note, since the user should know playback wasn't saved and why.
+    const tooLarge = upload !== null && !("path" in upload);
+    const audioUrl = upload !== null && "path" in upload ? upload.path : null;
 
     try {
       const result = await requestSaveNote({
@@ -202,7 +207,14 @@ export function useRecordingSession(
         audioUrl,
       });
       setSavedNoteId(result.noteId);
-      setSaveWarnings(result.warnings);
+      setSaveWarnings(
+        tooLarge
+          ? [
+              ...result.warnings,
+              "This recording was too long to save audio for — the note itself is safe.",
+            ]
+          : result.warnings,
+      );
       setSaveStatus("done");
     } catch (saveFailure) {
       setSaveError(
@@ -260,7 +272,6 @@ export function useRecordingSession(
       startRecorder = defaultStartRecorder,
       summarize,
       summaryDebounceMs,
-      uploadRecordingAudio = defaultUploadRecordingAudio,
     } = optionsRef.current;
 
     summaryRef.current = createSummaryScheduler({
