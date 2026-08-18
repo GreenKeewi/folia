@@ -2,7 +2,6 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { IconCheck } from "@/components/icons";
-import { PasskeyButton } from "@/components/passkey-button";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -10,10 +9,8 @@ type Status = "idle" | "submitting" | "success" | "error";
 
 export function SignInForm({
   initialError,
-  showPasskey = false,
 }: {
   initialError?: string;
-  showPasskey?: boolean;
 }) {
   const inputId = useId();
   const messageId = useId();
@@ -103,20 +100,6 @@ export function SignInForm({
         <p id={messageId} role="alert" className="mt-3 text-sm text-red-700">
           {message}
         </p>
-      ) : null}
-
-      {showPasskey ? (
-        <>
-          <div
-            aria-hidden
-            className="my-5 flex items-center gap-3 text-xs font-medium tracking-[0.14em] text-stone-400 uppercase"
-          >
-            <span className="h-px flex-1 bg-stone-200" />
-            or
-            <span className="h-px flex-1 bg-stone-200" />
-          </div>
-          <PasskeyButton />
-        </>
       ) : null}
     </form>
   );

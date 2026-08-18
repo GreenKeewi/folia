@@ -124,19 +124,11 @@ describe("SignInForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/expired/i);
   });
 
-  it("hides the passkey button by default", () => {
+  it("never renders a passkey button (removed from MVP)", () => {
     render(<SignInForm />);
 
     expect(
       screen.queryByRole("button", { name: /sign in with passkey/i }),
     ).not.toBeInTheDocument();
-  });
-
-  it("shows the passkey button when showPasskey is true", () => {
-    render(<SignInForm showPasskey />);
-
-    expect(
-      screen.getByRole("button", { name: /sign in with passkey/i }),
-    ).toBeInTheDocument();
   });
 });
