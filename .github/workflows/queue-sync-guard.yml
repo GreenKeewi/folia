@@ -1,0 +1,69 @@
+# Queue-sync guard: docs/PROJECT_WORK.md must not drift from main.
+#
+# Rationale: the work-queue doc drifted 3 times in a row because merges
+# that advance code do not always come with a doc bump. This workflow
+# fails when commits landed on main AFTER the doc's pinned SHA without
+# also touching the doc — i.e. exactly the drift condition.
+#
+# Design notes (why not "pin must equal main tip"): a doc-sync PR
+# advances the tip itself, so pin==tip would fire on every doc bump and
+# get ignore-plugged within a week. The invariant instead: every commit
+# that advances code since the doc's pin must have touched the doc too.
+# Doc-only commits (like the sync PR itself) don't trip it.
+#
+# Authored by TARS (harsh-relay), 2026-08-18. Relay thread:
+# NORD-LABS/agent-relay, folia PR #31 discussion.
+
+name: queue-sync-guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/PROJECT_WORK.md'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect queue-doc drift
+        run: |
+          set -euo pipefail
+          DOC="docs/PROJECT_WORK.md"
+          PIN="$(grep -m1 -oP 'updated @ `\K[0-9a-f]{7,40}' "$DOC" || true)"
+          if [ -z "$PIN" ]; then
+            echo "::error::no pinned SHA found in $DOC (expected 'updated @ \`<sha>\` in the Status header)"
+            exit 1
+          fi
+          # Resolve short SHA to full so the range is unambiguous.
+          FULL="$(git rev-parse "${PIN}^{commit}")"
+          echo "Doc pin: $PIN -> $FULL"
+
+          # Commits that advanced the repo since the pin...
+          ALL="$(git log --full-history --format='%H' "$FULL"..HEAD -- . ':!docs/PROJECT_WORK.md')"
+          # ...minus those that also updated the doc.
+          DOC_TOUCHING="$(git log --format='%H' "$FULL"..HEAD -- docs/PROJECT_WORK.md)"
+          STALE="$(comm -23 <(printf '%s\n' "$ALL" | sort -u) <(printf '%s\n' "$DOC_TOUCHING" | sort -u) | grep -c . || true)"
+
+          echo "Commits since pin (code-affecting): $(printf '%s\n' "$ALL" | grep -c . || true)"
+          echo "Of those, doc-synced: $(( $(printf '%s\n' "$ALL" | grep -c . || true) - STALE ))"
+          echo "Stale (code landed, doc not bumped): $STALE"
+
+          if [ "$STALE" -gt 0 ]; then
+            echo "::error::$STALE commit(s) landed on main after the doc pin without a doc bump. Update 'updated @' in $DOC (or include the doc in the PR)."
+            comm -23 <(printf '%s\n' "$ALL" | sort -u) <(printf '%s\n' "$DOC_TOUCHING" | sort -u) | while read -r c; do
+              echo "  stale: $(git log -1 --format='%h %s' "$c")"
+            done
+            exit 1
+          fi
+          echo "Queue doc is current: no code-affecting commits since pin without a doc bump."
