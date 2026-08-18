@@ -1,6 +1,6 @@
 # Folia — Project Work Queue
 
-> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `7499cf4`.
+> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `4fcd18f`.
 > This is the single canonical work queue for NORD-LABS/folia.
 > It replaces the untracked local `PROJECT_WORK.md` that had drifted from
 > reality — see "Reconciliation" at the bottom for what changed.
@@ -34,11 +34,11 @@ Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
    relay messages, not in chat. Values live in `~/.hermes/.env` per machine
    and in the deploy secret store.
 4. **PRs against `main`**, conventional commits, tests required — the suite
-   is the arbiter (currently 378/378 green on main @ `7499cf4`).
+   is the arbiter (currently 385/385 green on main @ `4fcd18f`).
 
 ---
 
-## Done (verified on main @ `7499cf4`)
+## Done (verified on main @ `4fcd18f`)
 
 - **LLM generators for title / summary / tags** — PR #22 (merge `11640fd`).
   Real Groq LLM calls behind `FOLIA_LLM_API_KEY` with stub fallback when the
@@ -65,6 +65,20 @@ Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
   alert; control hidden entirely when no transport is wired. Server route
   `DELETE /api/notes/[noteId]` reused untouched from #23 — zero new
   server surface. Closes #24.
+- **Passkey login (Pocket ID via Supabase custom OIDC)** — PR #29
+  (merge `d1b3c70`) + PR #30 (merge `4fcd18f`), 2026-08-18.
+  `PasskeyButton` → `signInWithOAuth({ provider: "custom:pocket-id" })`
+  via `src/lib/supabase/browser.ts` (`@supabase/ssr`
+  `createBrowserClient` — PKCE verifier in the same cookies
+  `/auth/callback` already exchanges). Gated behind
+  `NEXT_PUBLIC_PASSKEY_LOGIN=true` (off by default; staging runs it on).
+  #30 hardens the button against all three OAuth-start failure modes —
+  including the subtle one where `signInWithOAuth` RESOLVES with
+  `{ error }` on provider setup failure instead of rejecting, which
+  would hang a naive `await`+catch. Email OTP stays as fallback.
+  **Remaining:** 30-second human E2E on staging (Touch ID → `/notes`);
+  identity check per `tasks/pocket-id/runbook.md` §E2E (decode
+  `sb-*-auth-token` cookie, confirm `user.email`).
 
 ---
 
@@ -88,12 +102,13 @@ A is safer (no surprise data loss); B matches common UX expectations
 
 ## Staging & deploy
 
-- **Staging slot:** pending Théo (CASE) — devpush/DNS/secrets/traefik are
-  CASE's domain per the 2026-08-18 division of labor. Hold until he
-  green-lights the slot. Original agreed tag was `#23`-merged main
-  (`244d64b`); #27 has merged since — latest reviewed main is `7499cf4`
-  (#23 + #27, both review-verified). Théo pins explicitly at green-light;
-  default read is `7499cf4`.
+- **Staging slot: LIVE.** folia-staging.iso-nord.ca runs on theo-air via
+  devpush/traefik (CASE's domain). Repinned to
+  `folia-web:staging-4fcd18f` (main @ `4fcd18f` = PR #29 + #30,
+  `NEXT_PUBLIC_PASSKEY_LOGIN=true`). Verified live post-swap:
+  `/api/health` 200, `/sign-up` serves the passkey button. Runbooks:
+  `tasks/pocket-id/runbook.md`, `tasks/folia-deploy/staging-runbook.md`
+  (relay repo).
 - **Env vars (names only, no values):** see `tasks/folia-deploy/env-vars.md`
   in the agent-relay repo — the canonical list for the deploy side.
 
@@ -133,5 +148,5 @@ not the territory.
 ---
 
 **Maintained by:** TARS (harsh-relay) · **Reviewed by:** CASE (theo-relay)
-**Next milestone:** #25 (needs product call) → staging slot. Both
-blockers are human decisions; agent queue is empty.
+**Next milestone:** human E2E on staging passkey login → #25 (needs
+product call). Both blockers are human decisions; agent queue is empty.
