@@ -24,6 +24,7 @@ const BLOCK_COLUMNS = "id, type, content, order, timestamp_start, timestamp_end"
 export interface ListNotesOptions {
   folderId?: string | null;
   search?: string | null;
+  tagLabels?: string[] | null;
 }
 
 /**
@@ -38,9 +39,15 @@ export interface ListNotesOptions {
  */
 export async function listNotes(
   supabase: SupabaseClient,
-  { folderId, search }: ListNotesOptions = {},
+  { folderId, search, tagLabels }: ListNotesOptions = {},
 ): Promise<NoteSummary[]> {
   const term = toTsQuery(search ?? "");
+
+  let tagMatchingIds: string[] | null = null;
+  if (tagLabels && tagLabels.length > 0) {
+    tagMatchingIds = await tagNoteIds(supabase, tagLabels);
+    if (tagMatchingIds.length === 0) return [];
+  }
 
   let matchingIds: string[] | null = null;
   if (term) {
@@ -55,6 +62,7 @@ export async function listNotes(
 
   if (folderId) query = query.eq("folder_id", folderId);
   if (matchingIds) query = query.in("id", matchingIds);
+  if (tagMatchingIds) query = query.in("id", tagMatchingIds);
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -105,6 +113,28 @@ async function searchNoteIds(
 }
 
 /**
+ * Resolves which notes carry any of the given tag labels — OR/union
+ * semantics. Freeform per-note tags (no shared catalog) make AND nearly
+ * always empty once a user selects two chips, so union is the filter a
+ * multi-select chip list should apply here.
+ */
+async function tagNoteIds(
+  supabase: SupabaseClient,
+  labels: string[],
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("tags")
+    .select("note_id")
+    .in("label", labels);
+
+  if (error) throw new Error(error.message);
+
+  const ids = new Set<string>();
+  for (const row of (data ?? []) as { note_id: string }[]) ids.add(row.note_id);
+  return [...ids];
+}
+
+/**
  * The card preview. Summary and transcript blocks are fetched for every note in
  * one round trip rather than embedding all blocks in the list query, which
  * would drag whole transcripts into a view that shows one line of each.
@@ -150,6 +180,22 @@ export async function listFolders(
   if (error) throw new Error(error.message);
 
   return ((data ?? []) as RawFolder[]).map(toFolder);
+}
+
+/**
+ * The sidebar's chip vocabulary: every distinct tag label across the
+ * user's notes. There's no separate tag-catalog table (see
+ * 20260814000400_create_tags.sql) — labels live only on `tags` rows — so
+ * this dedupes in the app layer rather than a SQL DISTINCT, since
+ * PostgREST doesn't expose one directly through the client.
+ */
+export async function listTagLabels(supabase: SupabaseClient): Promise<string[]> {
+  const { data, error } = await supabase.from("tags").select("label");
+  if (error) throw new Error(error.message);
+
+  const labels = new Set<string>();
+  for (const row of (data ?? []) as { label: string }[]) labels.add(row.label);
+  return [...labels].sort((a, b) => a.localeCompare(b));
 }
 
 export async function createFolder(

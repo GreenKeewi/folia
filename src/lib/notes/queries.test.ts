@@ -6,6 +6,7 @@ import {
   getNote,
   listFolders,
   listNotes,
+  listTagLabels,
   updateNoteBlockContent,
 } from "./queries";
 
@@ -142,6 +143,54 @@ describe("listNotes", () => {
     });
 
     expect(callsTo(notes, "eq")).toEqual([["folder_id", "folder-1"]]);
+  });
+
+  it("filters to notes carrying any of the selected tags", async () => {
+    const notes = builder(ok([{ note_id: "note-1" }, { note_id: "note-2" }]));
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks, tags: notes }), {
+      tagLabels: ["biology", "chemistry"],
+    });
+
+    expect(callsTo(notes, "in")).toContainEqual([
+      "label",
+      ["biology", "chemistry"],
+    ]);
+  });
+
+  it("returns nothing, without listing notes, when no note carries the selected tags", async () => {
+    const notes = builder(ok([]));
+    const blocks = builder(ok([]));
+
+    await expect(
+      listNotes(client({ notes, note_blocks: blocks, tags: notes }), {
+        tagLabels: ["nonexistent"],
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it("combines tag and search filters as an intersection", async () => {
+    // tags query first, then title search, then transcript search, then notes list.
+    const notes = builder(
+      ok([{ note_id: "note-1" }]),
+      ok([{ id: "note-1" }]),
+      ok([summaryRow]),
+    );
+    const blocks = builder(ok([{ note_id: "note-9" }]), ok([summaryBlock]));
+
+    await listNotes(client({ notes, note_blocks: blocks, tags: notes }), {
+      tagLabels: ["biology"],
+      search: "chlorophyll",
+    });
+
+    // Final notes-list query filters by the search∪ ids AND is further
+    // scoped with `.in("id", tagMatchingIds)`.
+    expect(callsTo(notes, "in")).toEqual([
+      ["label", ["biology"]],
+      ["id", ["note-1", "note-9"]],
+      ["id", ["note-1"]],
+    ]);
   });
 
   it("searches titles and transcripts, then loads the union of the matches", async () => {
@@ -377,5 +426,24 @@ describe("deleteNote", () => {
       deleteNote(client({ notes }, storage), "note-1"),
     ).rejects.toThrow("rls");
     expect(storage.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("listTagLabels", () => {
+  it("returns the deduplicated, alphabetically sorted tag vocabulary", async () => {
+    const tags = builder(
+      ok([{ label: "biology" }, { label: "chemistry" }, { label: "biology" }]),
+    );
+
+    await expect(listTagLabels(client({ tags }))).resolves.toEqual([
+      "biology",
+      "chemistry",
+    ]);
+  });
+
+  it("surfaces a query failure", async () => {
+    const tags = builder({ data: null, error: { message: "boom" } });
+
+    await expect(listTagLabels(client({ tags }))).rejects.toThrow("boom");
   });
 });
