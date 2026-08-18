@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/supabase/server";
 import { finalizeNote } from "@/lib/finalize";
+import { llmGenerators } from "@/lib/finalize/llm";
 import {
   parseRawTodos,
   parseStructuredBlocks,
@@ -62,11 +63,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const note = await finalizeNote({
-      transcript,
-      blocks: parseStructuredBlocks(blocks),
-      todos: parseRawTodos(todos),
-    });
+    const note = await finalizeNote(
+      {
+        transcript,
+        blocks: parseStructuredBlocks(blocks),
+        todos: parseRawTodos(todos),
+      },
+      llmGenerators,
+    );
 
     return Response.json({ note });
   } catch (error) {
