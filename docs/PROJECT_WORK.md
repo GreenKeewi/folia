@@ -1,6 +1,6 @@
 # Folia — Project Work Queue
 
-> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `4fcd18f`.
+> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `9028f84`.
 > This is the single canonical work queue for NORD-LABS/folia.
 > It replaces the untracked local `PROJECT_WORK.md` that had drifted from
 > reality — see "Reconciliation" at the bottom for what changed.
@@ -67,7 +67,8 @@ Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
   server surface. Closes #24.
 - **Passkey login (Pocket ID via Supabase custom OIDC)** — PR #29
   (merge `d1b3c70`) + PR #30 (merge `4fcd18f`), 2026-08-18.
-  `PasskeyButton` → `signInWithOAuth({ provider: "custom:pocket-id" })`
+  **REMOVED from MVP the same day** — see "Passkey removal" below.
+  Was: `PasskeyButton` → `signInWithOAuth({ provider: "custom:pocket-id" })`
   via `src/lib/supabase/browser.ts` (`@supabase/ssr`
   `createBrowserClient` — PKCE verifier in the same cookies
   `/auth/callback` already exchanges). Gated behind
@@ -76,9 +77,19 @@ Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
   including the subtle one where `signInWithOAuth` RESOLVES with
   `{ error }` on provider setup failure instead of rejecting, which
   would hang a naive `await`+catch. Email OTP stays as fallback.
-  **Remaining:** 30-second human E2E on staging (Touch ID → `/notes`);
-  identity check per `tasks/pocket-id/runbook.md` §E2E (decode
-  `sb-*-auth-token` cookie, confirm `user.email`).
+  Full implementation preserved on branch
+  `backup/passkey-login` (main @ `4fcd18f`) for restore.
+
+- **Passkey removal (email magic link only)** — 2026-08-18.
+  Solin couldn't log in with the passkey on his machine and passkeys
+  weren't earning their complexity at MVP stage; Théo confirmed removal
+  ("remove it but keep it in a backup") over IG. Deleted
+  `PasskeyButton` (+ tests) and `src/lib/supabase/browser.ts`
+  (`createSignInClient` had no other callers), dropped the
+  `showPasskey` prop from `SignInForm`, and removed the
+  `NEXT_PUBLIC_PASSKEY_LOGIN` flag from `/sign-up`. Sign-in is email
+  magic link only. Restore path: cherry-pick from
+  `backup/passkey-login`.
 
 ---
 
@@ -105,7 +116,10 @@ A is safer (no surprise data loss); B matches common UX expectations
 - **Staging slot: LIVE.** folia-staging.iso-nord.ca runs on theo-air via
   devpush/traefik (CASE's domain). Repinned to
   `folia-web:staging-4fcd18f` (main @ `4fcd18f` = PR #29 + #30,
-  `NEXT_PUBLIC_PASSKEY_LOGIN=true`). Verified live post-swap:
+  `NEXT_PUBLIC_PASSKEY_LOGIN=true`). **After the passkey-removal PR
+  merges:** repin to the new main SHA and drop
+  `NEXT_PUBLIC_PASSKEY_LOGIN` from the slot env — the flag no longer
+  has any effect in code. Verified live post-swap:
   `/api/health` 200, `/sign-up` serves the passkey button. Runbooks:
   `tasks/pocket-id/runbook.md`, `tasks/folia-deploy/staging-runbook.md`
   (relay repo).
