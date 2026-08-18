@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Folder, NoteSummary } from "@/lib/notes/queries";
-import { AppHeader } from "@/components/app-header";
 import {
   IconMic,
-  IconPlus,
   IconSearch,
   IconTrash,
   IconX,
@@ -215,13 +213,11 @@ export function NotesGallery({
   deleteNote,
 }: NotesGalleryProps) {
   const [notes, setNotes] = useState(initialNotes);
-  const [folderId, setFolderId] = useState<string | null>(null);
+  const [folderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [creatingFolder, setCreatingFolder] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [folderList, setFolderList] = useState(folders);
+  const [folderList] = useState(folders);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
 
@@ -264,15 +260,6 @@ export function NotesGallery({
     [folderList, folderId],
   );
 
-  const handleCreateFolder = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!onCreateFolder || !newFolderName.trim()) return;
-    const folder = await onCreateFolder(newFolderName.trim());
-    setFolderList((prev) => [...prev, folder]);
-    setNewFolderName("");
-    setCreatingFolder(false);
-  };
-
   // Optimistic removal: the card disappears immediately, and a server
   // rejection puts it back rather than leaving the user to wonder whether
   // the note they're staring at still exists.
@@ -295,113 +282,7 @@ export function NotesGallery({
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
-      <AppHeader />
-
-      {/* Mobile: folders in a compact select; desktop: sidebar. */}
-      {folderList.length > 0 && (
-        <div className="mt-6 sm:hidden">
-          <label htmlFor="folder-select" className="sr-only">
-            Folders
-          </label>
-          <select
-            id="folder-select"
-            value={folderId ?? ""}
-            onChange={(e) => setFolderId(e.target.value || null)}
-            className="w-full max-w-56 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-sm text-stone-700 shadow-sm transition-colors duration-200 ease-out focus:border-sage-400 focus:outline-none"
-          >
-            <option value="">All notes</option>
-            {folderList.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      <div className="mt-8 flex gap-10">
-        <aside className="hidden w-52 shrink-0 sm:block" aria-label="Folders">
-          <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
-            Folders
-          </h2>
-          <ul className="mt-4 space-y-1">
-            <li>
-              <button
-                type="button"
-                onClick={() => setFolderId(null)}
-                aria-current={folderId === null}
-                className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-200 ease-out ${
-                  folderId === null
-                    ? "bg-sage-100 font-medium text-sage-900"
-                    : "text-stone-600 hover:bg-stone-100"
-                }`}
-              >
-                All notes
-              </button>
-            </li>
-            {folderList.map((folder) => (
-              <li key={folder.id}>
-                <button
-                  type="button"
-                  onClick={() => setFolderId(folder.id)}
-                  aria-current={folderId === folder.id}
-                  className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-200 ease-out ${
-                    folderId === folder.id
-                      ? "bg-sage-100 font-medium text-sage-900"
-                      : "text-stone-600 hover:bg-stone-100"
-                  }`}
-                >
-                  {folder.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {onCreateFolder && (
-            <div className="mt-4">
-              {creatingFolder ? (
-                <form onSubmit={handleCreateFolder} className="folia-fade space-y-2">
-                  <label htmlFor="new-folder-name" className="sr-only">
-                    Folder name
-                  </label>
-                  <input
-                    id="new-folder-name"
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    placeholder="Folder name"
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1 text-sm transition-colors duration-200 ease-out focus:border-sage-400 focus:outline-none"
-                    autoFocus
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-sage-600 px-2 py-1 text-xs font-medium text-white transition-colors duration-200 ease-out hover:bg-sage-700 active:scale-[0.98]"
-                    >
-                      Create
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCreatingFolder(false)}
-                      className="rounded text-xs text-stone-500 transition-colors duration-200 ease-out hover:text-stone-700"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setCreatingFolder(true)}
-                  className="group inline-flex items-center gap-1.5 rounded text-sm text-sage-700 transition-colors duration-200 ease-out hover:text-sage-900"
-                >
-                  <IconPlus className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:rotate-90" />
-                  New folder
-                </button>
-              )}
-            </div>
-          )}
-        </aside>
-
+      <div className="mt-8">
         <div className="min-w-0 flex-1" aria-busy={isLoading}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>

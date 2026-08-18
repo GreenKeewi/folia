@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NotesGallery } from "./gallery";
-import type { Folder, NoteSummary } from "@/lib/notes/queries";
+import type { NoteSummary } from "@/lib/notes/queries";
 
 const NOTE: NoteSummary = {
   id: "note-1",
@@ -12,13 +12,6 @@ const NOTE: NoteSummary = {
   folderId: null,
   snippet: "A derivative is the instantaneous rate of change.",
   tags: ["math", "calculus"],
-};
-
-const FOLDER: Folder = {
-  id: "folder-1",
-  name: "Lectures",
-  color: null,
-  createdAt: "2026-08-01T00:00:00.000Z",
 };
 
 describe("NotesGallery", () => {
@@ -48,24 +41,6 @@ describe("NotesGallery", () => {
     expect(screen.getByRole("link", { name: /new note/i })).toHaveAttribute(
       "href",
       "/record",
-    );
-  });
-
-  it("filters by folder when a folder is selected", async () => {
-    const user = userEvent.setup();
-    const fetchNotes = vi.fn(async () => []);
-    render(
-      <NotesGallery
-        initialNotes={[NOTE]}
-        folders={[FOLDER]}
-        fetchNotes={fetchNotes}
-      />,
-    );
-
-    await user.click(screen.getByRole("button", { name: "Lectures" }));
-
-    await waitFor(() =>
-      expect(fetchNotes).toHaveBeenCalledWith({ folderId: "folder-1", search: "" }),
     );
   });
 
