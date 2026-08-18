@@ -82,7 +82,7 @@ function NotesSkeleton() {
       {Array.from({ length: 6 }, (_, i) => (
         <li
           key={i}
-          className="h-44 rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
+          className="h-44 rounded-2xl border border-border-default bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
         >
           <div className="h-5 w-2/3 animate-pulse rounded-full bg-stone-100" />
           <div className="mt-5 space-y-2.5">
@@ -128,7 +128,7 @@ function NoteCard({
     <li className="group/card relative">
       <a
         href={`/notes/${note.id}`}
-        className="group flex h-full flex-col rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-200 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_12px_28px_-12px_rgba(63,83,59,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600 active:scale-[0.99]"
+        className="group flex h-full flex-col rounded-2xl border border-border-default bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-200 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_12px_28px_-12px_rgba(63,83,59,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600 active:scale-[0.99]"
       >
         <div className="flex items-start justify-between gap-3">
           <p className="font-serif text-lg leading-snug text-stone-900">
@@ -322,7 +322,7 @@ export function NotesGallery({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search your notes…"
-              className="w-full rounded-full border border-stone-200 bg-white py-2 pr-10 pl-10 text-sm text-stone-800 shadow-sm transition-colors duration-200 ease-out placeholder:text-stone-400 focus:border-sage-400 focus:outline-none"
+              className="w-full rounded-full border border-border-default bg-white py-2 pr-10 pl-10 text-sm text-stone-800 shadow-sm transition-colors duration-200 ease-out placeholder:text-stone-400 focus:border-sage-400 focus:outline-none"
             />
             {search && (
               <button

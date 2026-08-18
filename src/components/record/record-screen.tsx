@@ -178,7 +178,7 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
               {todos.map((todo) => (
                 <li
                   key={todo.id}
-                  className="folia-rise flex items-start gap-3 rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
+                  className="folia-rise flex items-start gap-3 rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
                 >
                   <span
                     aria-hidden

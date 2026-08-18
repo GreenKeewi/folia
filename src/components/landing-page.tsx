@@ -163,7 +163,7 @@ function ShowcaseCard({
   children: React.ReactNode;
 }) {
   return (
-    <figure className="flex flex-col rounded-2xl border border-stone-200/80 bg-canvas-raised p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_24px_-16px_rgba(28,25,23,0.12)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_16px_32px_-16px_rgba(28,25,23,0.18)]">
+    <figure className="flex flex-col rounded-2xl border border-border-default bg-canvas-raised p-6 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_24px_-16px_rgba(28,25,23,0.12)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_16px_32px_-16px_rgba(28,25,23,0.18)]">
       <figcaption className="text-xs font-medium tracking-[0.14em] text-sage-700 uppercase">
         {label}
       </figcaption>
@@ -267,7 +267,7 @@ function Showcase() {
 function ClosingCta() {
   return (
     <Reveal>
-      <section className="relative overflow-hidden border-t border-stone-200/70">
+      <section className="relative overflow-hidden border-t border-border-default">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,var(--color-sage-50)_100%)]"
@@ -300,7 +300,7 @@ export function LandingPage() {
         <Showcase />
         <ClosingCta />
       </main>
-      <footer className="border-t border-stone-200/70 px-6 py-8 text-center text-sm text-stone-500">
+      <footer className="border-t border-border-default px-6 py-8 text-center text-sm text-stone-500">
         © {new Date().getFullYear()} Folia
       </footer>
     </>

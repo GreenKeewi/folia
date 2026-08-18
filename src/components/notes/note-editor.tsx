@@ -204,7 +204,7 @@ export function NoteEditor({
         </div>
 
         <aside className="hidden w-64 shrink-0 lg:block" aria-label="Note assistant">
-          <div className="sticky top-10 rounded-2xl border border-stone-200/70 bg-canvas-raised p-4">
+          <div className="sticky top-10 rounded-2xl border border-border-default bg-canvas-raised p-4">
             <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
               Assistant
             </h2>
@@ -309,7 +309,7 @@ function EditableBlock({
             <button
               type="button"
               onClick={() => onSeek(block.timestampStart)}
-              className="tnum group/timestamp mt-1 inline-flex shrink-0 items-center gap-1 rounded-full border border-stone-200 px-2.5 py-0.5 text-[11px] text-stone-500 transition-colors duration-150 ease-out hover:border-sage-400 hover:text-sage-700"
+              className="tnum group/timestamp mt-1 inline-flex shrink-0 items-center gap-1 rounded-full border border-border-default px-2.5 py-0.5 text-[11px] text-stone-500 transition-colors duration-150 ease-out hover:border-sage-400 hover:text-sage-700"
               aria-label={`Play from ${formatDuration(block.timestampStart)}`}
             >
               <IconPlay className="h-2.5 w-2.5 opacity-70 transition-opacity duration-150 group-hover/timestamp:opacity-100" />
@@ -369,7 +369,7 @@ function EditableBlock({
           {block.content.items.map((todo, index) => (
             <li
               key={`${todo.text}-${index}`}
-              className="flex items-start gap-3 rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
+              className="flex items-start gap-3 rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
             >
               <input
                 type="checkbox"
@@ -408,7 +408,7 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.formula}>
         {heading}
-        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+        <div className="mt-2 rounded-xl border border-border-default bg-canvas-raised p-4">
           <LatexRender html={renderKatex(block.content.source)} source={block.content.source} />
         </div>
       </section>
@@ -419,7 +419,7 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.diagram}>
         {heading}
-        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+        <div className="mt-2 rounded-xl border border-border-default bg-canvas-raised p-4">
           <MermaidRender source={block.content.source} />
         </div>
       </section>
@@ -430,7 +430,7 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.chart}>
         {heading}
-        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+        <div className="mt-2 rounded-xl border border-border-default bg-canvas-raised p-4">
           <ChartRender points={block.content.points} />
         </div>
       </section>
@@ -444,7 +444,7 @@ function EditableBlock({
         {block.content.cards.map((card) => (
           <div
             key={card.front}
-            className="rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
+            className="rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
           >
             <dt className="font-note text-[15px] font-medium text-stone-900">
               {card.front}

@@ -150,7 +150,7 @@ export function FinalizedNoteView({
             {note.flashcards.map((card) => (
               <div
                 key={card.front}
-                className="rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
+                className="rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
               >
                 <dt className="font-note text-[15px] font-medium text-stone-900">
                   {card.front}
