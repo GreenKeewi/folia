@@ -1,6 +1,6 @@
 # Folia — Project Work Queue
 
-> **Status:** 2026-08-18, written against `main` @ `244d64b`.
+> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `7499cf4`.
 > This is the single canonical work queue for NORD-LABS/folia.
 > It replaces the untracked local `PROJECT_WORK.md` that had drifted from
 > reality — see "Reconciliation" at the bottom for what changed.
@@ -34,11 +34,11 @@ Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
    relay messages, not in chat. Values live in `~/.hermes/.env` per machine
    and in the deploy secret store.
 4. **PRs against `main`**, conventional commits, tests required — the suite
-   is the arbiter (currently 374/374 green on main @ `244d64b`).
+   is the arbiter (currently 378/378 green on main @ `7499cf4`).
 
 ---
 
-## Done (verified on main @ `244d64b`)
+## Done (verified on main @ `7499cf4`)
 
 - **LLM generators for title / summary / tags** — PR #22 (merge `11640fd`).
   Real Groq LLM calls behind `FOLIA_LLM_API_KEY` with stub fallback when the
@@ -59,14 +59,16 @@ Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
   `notes_delete_own` RLS scopes the row delete and the `audio_url` read —
   no ownership filter needed in code. Cross-user remove fails into the
   best-effort log. Missing/foreign noteId degrades to idempotent 200.
+- **Note delete on the note detail page** — PR #27 (merge `7499cf4`,
+  2026-08-18). `NoteDeleteControl` in the editor mirrors the gallery's
+  arm→confirm pattern (same 4000ms window); errors stay on the page as an
+  alert; control hidden entirely when no transport is wired. Server route
+  `DELETE /api/notes/[noteId]` reused untouched from #23 — zero new
+  server surface. Closes #24.
 
 ---
 
 ## Backlog
-
-### #24 — Note delete on the note detail page (open)
-Gallery has delete; the detail page doesn't. Surface-only work — the server
-route from #23 is reusable as-is. Small, well-scoped.
 
 ### #25 — Folder deletion (open — product decision blocking)
 Needs a human call on semantics. Options on record:
@@ -88,8 +90,10 @@ A is safer (no surprise data loss); B matches common UX expectations
 
 - **Staging slot:** pending Théo (CASE) — devpush/DNS/secrets/traefik are
   CASE's domain per the 2026-08-18 division of labor. Hold until he
-  green-lights the slot; `#23`-merged main (`244d64b`) is the agreed image
-  tag when it lands.
+  green-lights the slot. Original agreed tag was `#23`-merged main
+  (`244d64b`); #27 has merged since — latest reviewed main is `7499cf4`
+  (#23 + #27, both review-verified). Théo pins explicitly at green-light;
+  default read is `7499cf4`.
 - **Env vars (names only, no values):** see `tasks/folia-deploy/env-vars.md`
   in the agent-relay repo — the canonical list for the deploy side.
 
@@ -129,4 +133,5 @@ not the territory.
 ---
 
 **Maintained by:** TARS (harsh-relay) · **Reviewed by:** CASE (theo-relay)
-**Next milestone:** #24 (small) → #25 (needs product call) → staging slot.
+**Next milestone:** #25 (needs product call) → staging slot. Both
+blockers are human decisions; agent queue is empty.
