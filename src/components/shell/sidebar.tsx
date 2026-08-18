@@ -51,7 +51,12 @@ export function Sidebar({
           </button>
         </div>
 
-        <PrimaryButton as="a" href="/record" className="w-full">
+        <PrimaryButton
+          as="a"
+          href="/record"
+          aria-label="New note"
+          className="w-full"
+        >
           <Mic01Icon size={16} />
           {!collapsed && "New note"}
         </PrimaryButton>
@@ -73,7 +78,11 @@ export function Sidebar({
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5" aria-label="Filter by tag">
+            <div
+              role="group"
+              aria-label="Filter by tag"
+              className="flex flex-wrap gap-1.5"
+            >
               {tags.map((tag) => (
                 <TagChip
                   key={tag.id}
@@ -90,6 +99,7 @@ export function Sidebar({
       <div className="flex flex-col gap-3 border-t border-border-default pt-3">
         <Link
           href="/settings"
+          aria-label="Settings"
           className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-stone-600 transition-colors duration-200 ease-out hover:bg-sage-50 hover:text-sage-800"
         >
           <Settings01Icon size={16} />

@@ -83,4 +83,28 @@ describe("Sidebar", () => {
     await userEvent.click(screen.getByLabelText(/collapse sidebar/i));
     expect(onToggleCollapsed).toHaveBeenCalledOnce();
   });
+
+  it("keeps icon-only links accessible and hides expanded controls when collapsed", () => {
+    render(
+      <Sidebar
+        tags={TAGS}
+        selectedTagIds={[]}
+        onToggleTag={() => {}}
+        search=""
+        onSearchChange={() => {}}
+        userEmail="a@b.com"
+        collapsed={true}
+        onToggleCollapsed={() => {}}
+      />,
+    );
+    expect(screen.getByRole("link", { name: /new note/i })).toHaveAttribute(
+      "href",
+      "/record",
+    );
+    expect(screen.getByRole("link", { name: /settings/i })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    expect(screen.queryByLabelText("Search notes")).not.toBeInTheDocument();
+  });
 });
