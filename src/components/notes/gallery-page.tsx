@@ -26,6 +26,17 @@ export function GalleryPage({
         }
         return body.folder;
       }}
+      deleteNote={async (noteId) => {
+        const response = await fetch(`/api/notes/${noteId}`, {
+          method: "DELETE",
+        });
+        if (!response.ok) {
+          const body = (await response.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          throw new Error(body.error ?? "Could not delete note.");
+        }
+      }}
     />
   );
 }

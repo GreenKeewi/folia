@@ -174,6 +174,30 @@ export function IconCheck({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Trash can on the shared 16×16 grid: lid, handle, and a body with two
+ * vertical slats — reads as "delete" at 14px without needing color.
+ */
+export function IconTrash({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className={className}
+    >
+      <path d="M2.5 4h11" />
+      <path d="M6.5 4V2.8c0-.4.3-.8.8-.8h1.4c.5 0 .8.4.8.8V4" />
+      <path d="M4 4v8.4c0 .9.7 1.6 1.6 1.6h4.8c.9 0 1.6-.7 1.6-1.6V4" />
+      <path d="M6.7 7v4M9.3 7v4" />
+    </svg>
+  );
+}
+
 export function IconPlay({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden className={className}>
