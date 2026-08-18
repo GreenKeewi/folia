@@ -15,6 +15,24 @@ export async function GET(request: Request) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
 
+  // Supabase's hosted /verify endpoint rejects an expired or already-used
+  // link itself, before ever reaching this route, and redirects here with
+  // `error`/`error_code`/`error_description` instead of a `code` or
+  // `token_hash`. Without this check that case fell through to the generic
+  // "invalid or incomplete" message below, leaving the user without a clear
+  // way back into the app.
+  const supabaseError = searchParams.get("error");
+  if (supabaseError) {
+    const errorCode = searchParams.get("error_code");
+    const errorDescription = searchParams.get("error_description");
+    if (errorCode === "otp_expired") {
+      return errorRedirect("That sign-in link has expired. Request a new one.");
+    }
+    return errorRedirect(
+      errorDescription ?? "That sign-in link is invalid or incomplete.",
+    );
+  }
+
   if (!code && !tokenHash) {
     return errorRedirect("That sign-in link is invalid or incomplete.");
   }
