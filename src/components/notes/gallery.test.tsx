@@ -96,4 +96,50 @@ describe("NotesGallery", () => {
 
     expect(await screen.findByText(/no notes match that search/i)).toBeInTheDocument();
   });
+
+  it("hides the delete affordance entirely when no delete transport is wired", () => {
+    render(<NotesGallery initialNotes={[NOTE]} folders={[]} />);
+
+    expect(
+      screen.queryByRole("button", { name: /delete note/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("deletes a note after a two-step confirm", async () => {
+    const user = userEvent.setup();
+    const deleteNote = vi.fn(async () => undefined);
+    render(
+      <NotesGallery
+        initialNotes={[NOTE]}
+        folders={[]}
+        deleteNote={deleteNote}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /delete note/i }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(deleteNote).toHaveBeenCalledWith("note-1"));
+    expect(screen.queryByText("The derivative")).not.toBeInTheDocument();
+  });
+
+  it("restores the card when the server rejects the delete", async () => {
+    const user = userEvent.setup();
+    const deleteNote = vi.fn(async () => {
+      throw new Error("nope");
+    });
+    render(
+      <NotesGallery
+        initialNotes={[NOTE]}
+        folders={[]}
+        deleteNote={deleteNote}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /delete note/i }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText(/delete failed/i)).toBeInTheDocument();
+    expect(screen.getByText("The derivative")).toBeInTheDocument();
+  });
 });
