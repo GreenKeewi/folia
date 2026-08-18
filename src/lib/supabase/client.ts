@@ -1,5 +1,12 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
+/**
+ * Browser client backed by @supabase/ssr so sessions persist to cookies —
+ * matching how the server client (server.ts) and proxy (proxy.ts) read
+ * sessions. A plain supabase-js client persists to localStorage instead,
+ * which the server can never see.
+ */
 export function createAnonClient(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -10,5 +17,5 @@ export function createAnonClient(): SupabaseClient {
     );
   }
 
-  return createClient(url, anonKey);
+  return createBrowserClient(url, anonKey);
 }
