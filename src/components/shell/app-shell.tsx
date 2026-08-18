@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Sidebar } from "./sidebar";
 
 export interface AppShellProps {
@@ -12,7 +13,28 @@ export interface AppShellProps {
 
 export function AppShell({ userEmail, tags, children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const selectedTagIds = (searchParams.get("tags") ?? "")
+    .split(",")
+    .filter(Boolean);
+
+  const handleToggleTag = (tagId: string) => {
+    const next = selectedTagIds.includes(tagId)
+      ? selectedTagIds.filter((id) => id !== tagId)
+      : [...selectedTagIds, tagId];
+
+    const params = new URLSearchParams(searchParams.toString());
+    if (next.length > 0) {
+      params.set("tags", next.join(","));
+    } else {
+      params.delete("tags");
+    }
+
+    const query = params.toString();
+    router.push(query ? `/notes?${query}` : "/notes");
+  };
 
   return (
     <div className="folia-grain-bg h-dvh w-full overflow-hidden">
@@ -20,11 +42,7 @@ export function AppShell({ userEmail, tags, children }: AppShellProps) {
         <Sidebar
           tags={tags}
           selectedTagIds={selectedTagIds}
-          onToggleTag={(id) =>
-            setSelectedTagIds((prev) =>
-              prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id],
-            )
-          }
+          onToggleTag={handleToggleTag}
           userEmail={userEmail}
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed((v) => !v)}

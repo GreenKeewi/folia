@@ -9,6 +9,11 @@ vi.mock("@/lib/supabase/server", () => ({
   getCurrentUser: vi.fn(async () => ({ email: "a@b.com" })),
   createServerSupabaseClient: vi.fn(async () => ({})),
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/notes",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 import AppLayout from "./layout";
 
