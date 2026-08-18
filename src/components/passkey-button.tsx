@@ -20,12 +20,24 @@ export function PasskeyButton() {
 
     try {
       const supabase = createSignInClient();
-      void supabase.auth.signInWithOAuth({
-        provider: "custom:pocket-id",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
+      supabase.auth
+        .signInWithOAuth({
+          provider: "custom:pocket-id",
+          options: {
+            redirectTo: `${window.location.origin}/auth/callback`,
+          },
+        })
+        .then((res) => {
+          // signInWithOAuth RESOLVES (not rejects) with { error } when the
+          // provider setup fails — an unhandled resolve leaves the button
+          // stuck on "Redirecting…" with no visible failure.
+          if (res.error) setIsRedirecting(false);
+        })
+        .catch(() => {
+          // Network/transport failure or client misconfiguration — reset so
+          // the email form above stays a working fallback.
+          setIsRedirecting(false);
+        });
     } catch {
       // Env missing (local/CI) or the redirect failed to start — fall back
       // to a recoverable state; the email form above still works.
