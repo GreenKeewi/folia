@@ -94,7 +94,6 @@ export interface NoteSummary {
   createdAt: string;
   durationSeconds: number | null;
   folderId: string | null;
-  tags: string[];
 }
 
 export interface NoteDetail {
@@ -105,7 +104,6 @@ export interface NoteDetail {
   durationSeconds: number | null;
   audioUrl: string | null;
   folderId: string | null;
-  tags: string[];
   blocks: NoteBlock[];
 }
 

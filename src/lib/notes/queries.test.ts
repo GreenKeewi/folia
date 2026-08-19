@@ -6,7 +6,6 @@ import {
   getNote,
   listFolders,
   listNotes,
-  listTagLabels,
   updateNoteBlockContent,
 } from "./queries";
 
@@ -75,7 +74,6 @@ const summaryRow = {
   created_at: "2026-08-01T10:00:00Z",
   duration_seconds: 620,
   folder_id: "folder-1",
-  tags: [{ label: "biology" }],
 };
 
 const summaryBlock = {
@@ -103,7 +101,7 @@ describe("listNotes", () => {
     vi.clearAllMocks();
   });
 
-  it("returns notes newest first with a summary snippet and tag labels", async () => {
+  it("returns notes newest first with a summary snippet", async () => {
     const notes = builder(ok([summaryRow]));
     const blocks = builder(ok([summaryBlock, transcriptBlock]));
 
@@ -120,7 +118,6 @@ describe("listNotes", () => {
         createdAt: "2026-08-01T10:00:00Z",
         durationSeconds: 620,
         folderId: "folder-1",
-        tags: ["biology"],
       },
     ]);
   });
@@ -143,54 +140,6 @@ describe("listNotes", () => {
     });
 
     expect(callsTo(notes, "eq")).toEqual([["folder_id", "folder-1"]]);
-  });
-
-  it("filters to notes carrying any of the selected tags", async () => {
-    const notes = builder(ok([{ note_id: "note-1" }, { note_id: "note-2" }]));
-    const blocks = builder(ok([]));
-
-    await listNotes(client({ notes, note_blocks: blocks, tags: notes }), {
-      tagLabels: ["biology", "chemistry"],
-    });
-
-    expect(callsTo(notes, "in")).toContainEqual([
-      "label",
-      ["biology", "chemistry"],
-    ]);
-  });
-
-  it("returns nothing, without listing notes, when no note carries the selected tags", async () => {
-    const notes = builder(ok([]));
-    const blocks = builder(ok([]));
-
-    await expect(
-      listNotes(client({ notes, note_blocks: blocks, tags: notes }), {
-        tagLabels: ["nonexistent"],
-      }),
-    ).resolves.toEqual([]);
-  });
-
-  it("combines tag and search filters as an intersection", async () => {
-    // tags query first, then title search, then transcript search, then notes list.
-    const notes = builder(
-      ok([{ note_id: "note-1" }]),
-      ok([{ id: "note-1" }]),
-      ok([summaryRow]),
-    );
-    const blocks = builder(ok([{ note_id: "note-9" }]), ok([summaryBlock]));
-
-    await listNotes(client({ notes, note_blocks: blocks, tags: notes }), {
-      tagLabels: ["biology"],
-      search: "chlorophyll",
-    });
-
-    // Final notes-list query filters by the search∪ ids AND is further
-    // scoped with `.in("id", tagMatchingIds)`.
-    expect(callsTo(notes, "in")).toEqual([
-      ["label", ["biology"]],
-      ["id", ["note-1", "note-9"]],
-      ["id", ["note-1"]],
-    ]);
   });
 
   it("searches titles and transcripts, then loads the union of the matches", async () => {
@@ -243,7 +192,7 @@ describe("listNotes", () => {
 });
 
 describe("getNote", () => {
-  it("returns the note with ordered blocks, numeric timestamps, and tags", async () => {
+  it("returns the note with ordered blocks and numeric timestamps", async () => {
     const notes = builder(
       ok({
         id: "note-1",
@@ -256,10 +205,9 @@ describe("getNote", () => {
       }),
     );
     const blocks = builder(ok([summaryBlock, transcriptBlock]));
-    const tags = builder(ok([{ label: "biology" }]));
 
     const detail = await getNote(
-      client({ notes, note_blocks: blocks, tags }),
+      client({ notes, note_blocks: blocks }),
       "note-1",
     );
 
@@ -269,16 +217,14 @@ describe("getNote", () => {
       timestampStart: 0,
       timestampEnd: 4.5,
     });
-    expect(detail?.tags).toEqual(["biology"]);
   });
 
   it("returns null when the note is not visible to this user", async () => {
     const notes = builder(ok(null));
     const blocks = builder(ok([]));
-    const tags = builder(ok([]));
 
     await expect(
-      getNote(client({ notes, note_blocks: blocks, tags }), "note-9"),
+      getNote(client({ notes, note_blocks: blocks }), "note-9"),
     ).resolves.toBeNull();
   });
 });
@@ -426,24 +372,5 @@ describe("deleteNote", () => {
       deleteNote(client({ notes }, storage), "note-1"),
     ).rejects.toThrow("rls");
     expect(storage.remove).not.toHaveBeenCalled();
-  });
-});
-
-describe("listTagLabels", () => {
-  it("returns the deduplicated, alphabetically sorted tag vocabulary", async () => {
-    const tags = builder(
-      ok([{ label: "biology" }, { label: "chemistry" }, { label: "biology" }]),
-    );
-
-    await expect(listTagLabels(client({ tags }))).resolves.toEqual([
-      "biology",
-      "chemistry",
-    ]);
-  });
-
-  it("surfaces a query failure", async () => {
-    const tags = builder({ data: null, error: { message: "boom" } });
-
-    await expect(listTagLabels(client({ tags }))).rejects.toThrow("boom");
   });
 });

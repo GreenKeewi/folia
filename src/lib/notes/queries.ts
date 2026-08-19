@@ -24,7 +24,6 @@ const BLOCK_COLUMNS = "id, type, content, order, timestamp_start, timestamp_end"
 export interface ListNotesOptions {
   folderId?: string | null;
   search?: string | null;
-  tagLabels?: string[] | null;
 }
 
 /**
@@ -39,15 +38,9 @@ export interface ListNotesOptions {
  */
 export async function listNotes(
   supabase: SupabaseClient,
-  { folderId, search, tagLabels }: ListNotesOptions = {},
+  { folderId, search }: ListNotesOptions = {},
 ): Promise<NoteSummary[]> {
   const term = toTsQuery(search ?? "");
-
-  let tagMatchingIds: string[] | null = null;
-  if (tagLabels && tagLabels.length > 0) {
-    tagMatchingIds = await tagNoteIds(supabase, tagLabels);
-    if (tagMatchingIds.length === 0) return [];
-  }
 
   let matchingIds: string[] | null = null;
   if (term) {
@@ -57,12 +50,11 @@ export async function listNotes(
 
   let query = supabase
     .from("notes")
-    .select("id, title, created_at, duration_seconds, folder_id, tags(label)")
+    .select("id, title, created_at, duration_seconds, folder_id")
     .order("created_at", { ascending: false });
 
   if (folderId) query = query.eq("folder_id", folderId);
   if (matchingIds) query = query.in("id", matchingIds);
-  if (tagMatchingIds) query = query.in("id", tagMatchingIds);
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -80,7 +72,6 @@ export async function listNotes(
     createdAt: row.created_at,
     durationSeconds: row.duration_seconds,
     folderId: row.folder_id,
-    tags: (row.tags ?? []).map((tag) => tag.label),
   }));
 }
 
@@ -109,28 +100,6 @@ async function searchNoteIds(
     ids.add((row as { note_id: string }).note_id);
   }
 
-  return [...ids];
-}
-
-/**
- * Resolves which notes carry any of the given tag labels — OR/union
- * semantics. Freeform per-note tags (no shared catalog) make AND nearly
- * always empty once a user selects two chips, so union is the filter a
- * multi-select chip list should apply here.
- */
-async function tagNoteIds(
-  supabase: SupabaseClient,
-  labels: string[],
-): Promise<string[]> {
-  const { data, error } = await supabase
-    .from("tags")
-    .select("note_id")
-    .in("label", labels);
-
-  if (error) throw new Error(error.message);
-
-  const ids = new Set<string>();
-  for (const row of (data ?? []) as { note_id: string }[]) ids.add(row.note_id);
   return [...ids];
 }
 
@@ -182,22 +151,6 @@ export async function listFolders(
   return ((data ?? []) as RawFolder[]).map(toFolder);
 }
 
-/**
- * The sidebar's chip vocabulary: every distinct tag label across the
- * user's notes. There's no separate tag-catalog table (see
- * 20260814000400_create_tags.sql) — labels live only on `tags` rows — so
- * this dedupes in the app layer rather than a SQL DISTINCT, since
- * PostgREST doesn't expose one directly through the client.
- */
-export async function listTagLabels(supabase: SupabaseClient): Promise<string[]> {
-  const { data, error } = await supabase.from("tags").select("label");
-  if (error) throw new Error(error.message);
-
-  const labels = new Set<string>();
-  for (const row of (data ?? []) as { label: string }[]) labels.add(row.label);
-  return [...labels].sort((a, b) => a.localeCompare(b));
-}
-
 export async function createFolder(
   supabase: SupabaseClient,
   { userId, name, color }: { userId: string; name: string; color?: string | null },
@@ -219,7 +172,7 @@ export async function getNote(
   supabase: SupabaseClient,
   noteId: string,
 ): Promise<NoteDetail | null> {
-  const [note, blocks, tags] = await Promise.all([
+  const [note, blocks] = await Promise.all([
     supabase
       .from("notes")
       .select(
@@ -232,7 +185,6 @@ export async function getNote(
       .select(BLOCK_COLUMNS)
       .eq("note_id", noteId)
       .order("order", { ascending: true }),
-    supabase.from("tags").select("label").eq("note_id", noteId),
   ]);
 
   if (note.error) throw new Error(note.error.message);
@@ -249,7 +201,6 @@ export async function getNote(
     durationSeconds: row.duration_seconds,
     audioUrl: await mintRecordingAudioUrl(supabase, row.audio_url),
     folderId: row.folder_id,
-    tags: ((tags.data ?? []) as { label: string }[]).map((tag) => tag.label),
     blocks: ((blocks.data ?? []) as NoteBlockRow[]).map(toNoteBlock),
   };
 }
@@ -320,7 +271,6 @@ interface RawNoteSummary {
   created_at: string;
   duration_seconds: number | null;
   folder_id: string | null;
-  tags: { label: string }[] | null;
 }
 
 interface RawNoteDetail {
