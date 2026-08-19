@@ -15,7 +15,7 @@ export function TagChip({ label, selected, onToggle, dropdown }: TagChipProps) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="inline-flex flex-col">
+    <div className="t-avatar inline-flex flex-col">
       <span className="inline-flex items-center gap-1">
         <button
           type="button"

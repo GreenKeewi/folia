@@ -225,6 +225,13 @@ export function NotesGallery({
   const [folderList] = useState(folders);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
+  const [isClearing, setIsClearing] = useState(false);
+  const [clearingText, setClearingText] = useState("");
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const placeholderRef = useRef<HTMLDivElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
 
   // The server already delivered the first page; don't refetch (and flash
   // a loading state) on mount. Only search/folder changes trigger fetches.
@@ -285,6 +292,117 @@ export function NotesGallery({
     [deleteNote, notes],
   );
 
+  // Fly-out + per-word streak dissolve on clear, per transitions-dev's
+  // "input clear with dissolve". Per-frame JS is required: the streak's
+  // rise/peak/fall envelope can't be expressed as a static @keyframe.
+  const handleClearSearch = useCallback(() => {
+    const input = searchInputRef.current;
+    const mirror = mirrorRef.current;
+    const placeholder = placeholderRef.current;
+    const glow = glowRef.current;
+    if (!input || !mirror || !placeholder || !glow || isClearing || !search) return;
+
+    const text = search;
+    const keepFocus = document.activeElement === input;
+    const root = document.documentElement;
+    const rootStyle = getComputedStyle(root);
+    const num = (name: string, fallback: number) => {
+      const v = parseFloat(rootStyle.getPropertyValue(name));
+      return Number.isFinite(v) ? v : fallback;
+    };
+
+    const total = num("--clear-dur", 1000);
+    const outDur = num("--clear-out-dur", 400);
+    const inDur = num("--clear-in-dur", 400);
+    const outFly = num("--clear-out-fly", 12);
+    const inFly = num("--clear-in-fly", 12);
+    const blur = num("--clear-blur", 2);
+    const delay = num("--glow-delay", 50);
+    const peakAt = num("--glow-peak-at", 0.15);
+    const gOp = num("--glow-opacity", 0.42);
+    const easeOut = bezier(rootStyle.getPropertyValue("--clear-out-ease"));
+    const easeIn = bezier(rootStyle.getPropertyValue("--clear-in-ease"));
+
+    // Build the per-word radial-gradient streak stack up front, before the
+    // value clears, so it aligns with where each word sat in the field.
+    const canvas = document.createElement("canvas").getContext("2d");
+    let glowBackground = "";
+    if (canvas) {
+      canvas.font = getComputedStyle(input).font;
+      const isDark = root.getAttribute("data-theme") === "dark";
+      const rgb = isDark ? "255,255,255" : "0,0,0";
+      const w = input.parentElement?.clientWidth || 280;
+      const padLeft = parseFloat(getComputedStyle(input).paddingLeft) || 12;
+      const spread = num("--glow-spread", 1.5);
+      const layers: string[] = [];
+      let x = 0;
+      text.split(/(\s+)/).forEach((seg) => {
+        const segW = canvas.measureText(seg).width;
+        if (seg.trim()) {
+          const cx = padLeft + x + segW / 2;
+          const hw = Math.max(segW * 0.45, 8) * spread;
+          (
+            [
+              [0, 0.8, 7, 0.22],
+              [hw * 0.45, 0.55, 8, 0.18],
+              [-hw * 0.4, 0.65, 6, 0.16],
+              [hw * 0.15, 0.9, 5, 0.14],
+            ] as const
+          ).forEach(([dx, rwm, rh, a]) => {
+            const lx = (((cx + dx) / w) * 100).toFixed(2);
+            layers.push(
+              `radial-gradient(ellipse ${Math.max(hw * rwm, 2).toFixed(1)}px ${rh}px at ${lx}% 100%, rgba(${rgb},${a}), transparent)`,
+            );
+          });
+        }
+        x += segW;
+      });
+      glowBackground = layers.join(", ");
+    }
+
+    setClearingText(text);
+    setIsClearing(true);
+    setSearch("");
+    glow.style.background = glowBackground;
+    glow.style.opacity = "0";
+    placeholder.style.transform = `translateY(-${inFly}px)`;
+    placeholder.style.opacity = "0.9";
+    placeholder.style.filter = `blur(${blur}px)`;
+
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const el = now - t0;
+      const eo = easeOut(Math.min(1, el / outDur));
+      mirror.style.transform = `translateY(${(eo * outFly).toFixed(1)}px)`;
+      mirror.style.opacity = (1 - eo).toFixed(3);
+      mirror.style.filter = `blur(${(eo * blur).toFixed(1)}px)`;
+
+      const ei = easeIn(Math.min(1, el / inDur));
+      placeholder.style.transform = `translateY(${(-inFly + ei * inFly).toFixed(1)}px)`;
+      placeholder.style.opacity = (0.9 + ei * 0.1).toFixed(3);
+      placeholder.style.filter = `blur(${(blur - ei * blur).toFixed(1)}px)`;
+
+      let g = 0;
+      if (el > delay) {
+        const gp = Math.min(1, (el - delay) / Math.max(1, total - delay));
+        g = gp < peakAt ? gp / peakAt : 1 - (gp - peakAt) / (1 - peakAt);
+      }
+      glow.style.opacity = (g * gOp).toFixed(3);
+
+      if (el < total) {
+        requestAnimationFrame(tick);
+      } else {
+        setIsClearing(false);
+        setClearingText("");
+        [mirror, placeholder].forEach((node) => (node.style.cssText = ""));
+        glow.style.opacity = "0";
+        glow.style.background = "";
+        if (keepFocus) requestAnimationFrame(() => input.focus({ preventScroll: true }));
+      }
+    };
+    requestAnimationFrame(tick);
+  }, [search, isClearing]);
+
   return (
     <div className="mx-auto w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
       <div className="mt-8">
@@ -309,19 +427,22 @@ export function NotesGallery({
             </a>
           </div>
 
-          <div className="relative mt-6 max-w-md">
+          <div
+            className={`t-clear relative mt-6 max-w-md ${search || isClearing ? "has-value" : ""} ${isClearing ? "is-clearing" : ""}`}
+          >
             <label htmlFor="notes-search" className="sr-only">
               Search notes
             </label>
             {isLoading ? (
               <span
                 aria-hidden
-                className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-stone-200 border-t-sage-600"
+                className="pointer-events-none absolute top-1/2 left-4 z-10 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-stone-200 border-t-sage-600"
               />
             ) : (
-              <IconSearch className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <IconSearch className="pointer-events-none absolute top-1/2 left-4 z-10 h-4 w-4 -translate-y-1/2 text-stone-400" />
             )}
             <input
+              ref={searchInputRef}
               id="notes-search"
               type="search"
               value={search}
@@ -329,12 +450,27 @@ export function NotesGallery({
               placeholder="Search your notes…"
               className="w-full rounded-full border border-border-default bg-white py-2 pr-10 pl-10 text-sm text-stone-800 shadow-sm transition-colors duration-200 ease-out placeholder:text-stone-400 focus:border-sage-400 focus:outline-none"
             />
-            {search && (
+            <div
+              ref={mirrorRef}
+              aria-hidden
+              className="t-clear-mirror pr-10 pl-10 text-sm text-stone-800"
+            >
+              {isClearing ? clearingText : search}
+            </div>
+            <div
+              ref={placeholderRef}
+              aria-hidden
+              className="t-clear-placeholder pr-10 pl-10 text-sm text-stone-400"
+            >
+              Search your notes…
+            </div>
+            <div ref={glowRef} aria-hidden className="t-clear-glow rounded-full" />
+            {(search || isClearing) && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={handleClearSearch}
                 aria-label="Clear search"
-                className="absolute top-1/2 right-3 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-full text-stone-400 transition-colors duration-200 ease-out hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
+                className="t-clear-btn absolute top-1/2 right-3 z-10 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-full text-stone-400 transition-colors duration-200 ease-out hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
               >
                 <IconX className="h-3 w-3" />
               </button>
@@ -402,6 +538,31 @@ function formatDate(value: string) {
   });
 }
 
+/** Minimal cubic-bezier(x1,y1,x2,y2) sampler so JS easing matches CSS. */
+function bezier(str: string): (t: number) => number {
+  const m = str.match(/cubic-bezier\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)/);
+  if (!m) return (t) => t;
+  const [x1, y1, x2, y2] = m.slice(1).map(Number);
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  return (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let s = t;
+    for (let i = 0; i < 8; i++) {
+      const dx = ((ax * s + bx) * s + cx) * s - t;
+      const d = (3 * ax * s + 2 * bx) * s + cx;
+      if (Math.abs(dx) < 1e-6 || d === 0) break;
+      s -= dx / d;
+    }
+    return ((ay * s + by) * s + cy) * s;
+  };
+}
+
 function EmptyState({
   hasSearch,
   hasFolder,
@@ -413,13 +574,26 @@ function EmptyState({
   hasTags: boolean;
   onClearSearch: () => void;
 }) {
+  const staggerRef = useRef<HTMLDivElement>(null);
+
+  // Replay the staggered reveal whenever the branch (and thus the message)
+  // changes — remove, reflow, re-add is what guarantees the transition
+  // replays instead of no-op'ing because the class was already present.
+  useEffect(() => {
+    const el = staggerRef.current;
+    if (!el) return;
+    el.classList.remove("is-shown");
+    void el.offsetHeight;
+    el.classList.add("is-shown");
+  }, [hasSearch, hasTags, hasFolder]);
+
   if (hasSearch) {
     return (
-      <div className="folia-pop mt-16 text-center">
-        <p className="font-serif text-xl italic text-stone-400">
+      <div ref={staggerRef} className="t-stagger mt-16 text-center">
+        <p className="t-stagger-line t-stagger-line--1 font-serif text-xl italic text-stone-400">
           No notes match that search.
         </p>
-        <p className="mt-2 text-sm text-stone-500">
+        <p className="t-stagger-line t-stagger-line--2 mt-2 text-sm text-stone-500">
           Try a different word, or check another folder.
         </p>
         <button
@@ -435,8 +609,8 @@ function EmptyState({
 
   if (hasTags) {
     return (
-      <div className="folia-pop mt-16 text-center">
-        <p className="font-serif text-xl italic text-stone-400">
+      <div ref={staggerRef} className="t-stagger mt-16 text-center">
+        <p className="t-stagger-line t-stagger-line--1 font-serif text-xl italic text-stone-400">
           No notes match the selected tags.
         </p>
       </div>
@@ -445,8 +619,8 @@ function EmptyState({
 
   if (hasFolder) {
     return (
-      <div className="folia-pop mt-16 text-center">
-        <p className="font-serif text-xl italic text-stone-400">
+      <div ref={staggerRef} className="t-stagger mt-16 text-center">
+        <p className="t-stagger-line t-stagger-line--1 font-serif text-xl italic text-stone-400">
           Nothing in this folder yet.
         </p>
       </div>
@@ -454,8 +628,8 @@ function EmptyState({
   }
 
   return (
-    <div className="folia-pop mt-16 text-center">
-      <p className="font-serif text-2xl italic text-stone-400">
+    <div ref={staggerRef} className="t-stagger mt-16 text-center">
+      <p className="t-stagger-line t-stagger-line--1 font-serif text-2xl italic text-stone-400">
         No notes yet — hit record.
       </p>
       <a
