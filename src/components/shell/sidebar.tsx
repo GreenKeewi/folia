@@ -1,43 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
 import { Mic01Icon, Settings01Icon, SidebarLeftIcon } from "hugeicons-react";
 import { Logo } from "@/components/logo";
 import { PrimaryButton } from "./primary-button";
-import { TagChip } from "./tag-chip";
-import { attachAvatarGroupHover } from "./tag-chip-hover";
-
-export interface SidebarTag {
-  id: string;
-  label: string;
-}
 
 export interface SidebarProps {
-  tags: SidebarTag[];
-  selectedTagIds: string[];
-  onToggleTag: (tagId: string) => void;
   userEmail: string;
   collapsed: boolean;
   onToggleCollapsed: () => void;
 }
 
 export function Sidebar({
-  tags,
-  selectedTagIds,
-  onToggleTag,
   userEmail,
   collapsed,
   onToggleCollapsed,
 }: SidebarProps) {
-  const tagGroupRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = tagGroupRef.current;
-    if (!el) return;
-    return attachAvatarGroupHover(el);
-  }, [tags, collapsed]);
-
   return (
     <aside
       className={`flex h-full flex-col justify-between rounded-[var(--radius-shell)] border border-border-default bg-canvas-raised/90 p-4 shadow-sm transition-[width] duration-200 ease-out ${
@@ -59,24 +37,6 @@ export function Sidebar({
           <Mic01Icon size={16} />
           {!collapsed && "New note"}
         </PrimaryButton>
-
-        {!collapsed && (
-          <div
-            ref={tagGroupRef}
-            role="group"
-            aria-label="Filter by tag"
-            className="t-avatar-group flex flex-wrap gap-1.5"
-          >
-            {tags.map((tag) => (
-              <TagChip
-                key={tag.id}
-                label={tag.label}
-                selected={selectedTagIds.includes(tag.id)}
-                onToggle={() => onToggleTag(tag.id)}
-              />
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="flex flex-col gap-1 border-t border-border-default pt-3">
