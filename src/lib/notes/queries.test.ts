@@ -191,8 +191,9 @@ describe("listNotes", () => {
   });
 
   it("buckets notes by duration terciles computed over the user's full note set", async () => {
-    // Durations: 10, 20, 30, 40, 50, 60 seconds — terciles split at the
-    // 33rd/67th percentile: short = [10,20], medium = [30,40], long = [50,60].
+    // Durations: 10, 20, 30, 40, 50, 60 seconds. Linear-interpolation
+    // percentile at p=1/3 over 6 sorted values: index = (1/3)*(6-1) =
+    // 1.667 -> between the 20 and 30 entries -> 20 + 0.667*(30-20) = 26.667.
     const notes = builder(
       ok([
         { duration_seconds: 10 },
@@ -212,7 +213,10 @@ describe("listNotes", () => {
 
     // First query reads all durations to compute bucket bounds, second
     // query applies the resulting lte() bound.
-    expect(callsTo(notes, "lte")).toContainEqual(["duration_seconds", 20]);
+    const lteCalls = callsTo(notes, "lte");
+    expect(lteCalls).toHaveLength(1);
+    expect(lteCalls[0][0]).toBe("duration_seconds");
+    expect(lteCalls[0][1]).toBeCloseTo(26.667, 2);
   });
 
   it("searches titles and transcripts, then loads the union of the matches", async () => {

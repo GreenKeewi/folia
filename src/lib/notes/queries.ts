@@ -21,10 +21,18 @@ export type { Folder, NoteBlock, NoteBlockRow, NoteDetail, NoteSummary };
 
 const BLOCK_COLUMNS = "id, type, content, order, timestamp_start, timestamp_end";
 
+export type DurationBucket = "short" | "medium" | "long";
+
 export interface ListNotesOptions {
   folderId?: string | null;
   search?: string | null;
+  subjectId?: string | null;
+  durationBucket?: DurationBucket | null;
+  recentlyEdited?: boolean | null;
+  unreadOnly?: boolean | null;
 }
+
+const RECENTLY_EDITED_WINDOW_DAYS = 7;
 
 /**
  * Loads the gallery's notes, optionally filtered by folder and/or a full-text
@@ -38,7 +46,7 @@ export interface ListNotesOptions {
  */
 export async function listNotes(
   supabase: SupabaseClient,
-  { folderId, search }: ListNotesOptions = {},
+  { folderId, search, subjectId, durationBucket, recentlyEdited, unreadOnly }: ListNotesOptions = {},
 ): Promise<NoteSummary[]> {
   const term = toTsQuery(search ?? "");
 
@@ -48,6 +56,11 @@ export async function listNotes(
     if (matchingIds.length === 0) return [];
   }
 
+  let durationRange: { min: number | null; max: number | null } | null = null;
+  if (durationBucket) {
+    durationRange = await durationBucketRange(supabase, durationBucket);
+  }
+
   let query = supabase
     .from("notes")
     .select("id, title, created_at, duration_seconds, folder_id")
@@ -55,6 +68,17 @@ export async function listNotes(
 
   if (folderId) query = query.eq("folder_id", folderId);
   if (matchingIds) query = query.in("id", matchingIds);
+  if (subjectId) query = query.eq("subject_id", subjectId);
+  if (recentlyEdited) {
+    const since = new Date();
+    since.setDate(since.getDate() - RECENTLY_EDITED_WINDOW_DAYS);
+    query = query.gte("updated_at", since.toISOString());
+  }
+  if (unreadOnly) query = query.is("opened_at", null);
+  if (durationRange) {
+    if (durationRange.min !== null) query = query.gte("duration_seconds", durationRange.min);
+    if (durationRange.max !== null) query = query.lte("duration_seconds", durationRange.max);
+  }
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -149,6 +173,77 @@ export async function listFolders(
   if (error) throw new Error(error.message);
 
   return ((data ?? []) as RawFolder[]).map(toFolder);
+}
+
+/**
+ * Computes the (min, max] duration bounds for one of the three terciles
+ * over the user's full set of timed notes — not the currently-filtered
+ * subset, so the buckets reflect the user's overall recording habits
+ * regardless of which other filters are active. Notes with a null
+ * duration are excluded from the percentile calculation entirely (they
+ * can't be bucketed).
+ */
+async function durationBucketRange(
+  supabase: SupabaseClient,
+  bucket: DurationBucket,
+): Promise<{ min: number | null; max: number | null }> {
+  const { data, error } = await supabase
+    .from("notes")
+    .select("duration_seconds")
+    .not("duration_seconds", "is", null);
+
+  if (error) throw new Error(error.message);
+
+  const durations = ((data ?? []) as { duration_seconds: number }[])
+    .map((row) => row.duration_seconds)
+    .sort((a, b) => a - b);
+
+  if (durations.length === 0) return { min: null, max: null };
+
+  const p33 = percentile(durations, 1 / 3);
+  const p67 = percentile(durations, 2 / 3);
+
+  if (bucket === "short") return { min: null, max: p33 };
+  if (bucket === "medium") return { min: p33, max: p67 };
+  return { min: p67, max: null };
+}
+
+/** Linear-interpolation percentile over an already-sorted array. */
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 1) return sorted[0];
+  const index = p * (sorted.length - 1);
+  const lower = Math.floor(index);
+  const upper = Math.ceil(index);
+  if (lower === upper) return sorted[lower];
+  const weight = index - lower;
+  return sorted[lower] * (1 - weight) + sorted[upper] * weight;
+}
+
+/**
+ * Marks a note as opened, once. Guarded by reading `opened_at` first so
+ * repeat views of the same note don't keep rewriting the column — unlike
+ * `updated_at`, this is not trigger-maintained, because it must only be
+ * set the first time, not on every note mutation.
+ */
+export async function markNoteOpened(
+  supabase: SupabaseClient,
+  noteId: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("notes")
+    .select("opened_at")
+    .eq("id", noteId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data || (data as { opened_at: string | null }).opened_at) return;
+
+  const { error: updateError } = await supabase
+    .from("notes")
+    .update({ opened_at: new Date().toISOString() })
+    .eq("id", noteId);
+
+  if (updateError) throw new Error(updateError.message);
 }
 
 export interface SubjectOption {
