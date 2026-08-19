@@ -243,6 +243,7 @@ describe("RecordScreen", () => {
       title: "The derivative",
       summary: "A derivative is the instantaneous rate of change.",
       tags: ["derivative", "slope"],
+      subject: null,
       todos: [{ text: "Review the tangent line", done: false, mergedFrom: [] }],
       educational: {
         isEducational: true,
@@ -369,6 +370,7 @@ describe("RecordScreen", () => {
       title: "The derivative",
       summary: "A derivative is the instantaneous rate of change.",
       tags: ["derivative"],
+      subject: null,
       todos: [],
       educational: {
         isEducational: false,

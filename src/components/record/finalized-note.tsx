@@ -170,6 +170,7 @@ const LABELS: Record<FinalizedNote["errors"][number]["artifact"], string> = {
   title: "the title",
   summary: "the summary",
   tags: "the topics",
+  subject: "the subject",
   studyGuide: "the study guide",
   flashcards: "the flashcards",
 };

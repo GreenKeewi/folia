@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const getNoteMock = vi.fn(async () => ({
+const getNoteMock = vi.fn(async (..._args: unknown[]) => ({
   id: "note-1",
   title: "Test note",
   createdAt: "2026-08-01T00:00:00Z",
@@ -10,8 +10,8 @@ const getNoteMock = vi.fn(async () => ({
   folderId: null,
   blocks: [],
 }));
-const markNoteOpenedMock = vi.fn(async () => {});
-const getCurrentUserMock = vi.fn(async () => ({ id: "user-1", email: "a@b.com" }));
+const markNoteOpenedMock = vi.fn(async (..._args: unknown[]) => {});
+const getCurrentUserMock = vi.fn(async (..._args: unknown[]) => ({ id: "user-1", email: "a@b.com" }));
 
 vi.mock("@/lib/notes/queries", () => ({
   getNote: (...args: unknown[]) => getNoteMock(...args),
