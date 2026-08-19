@@ -531,17 +531,19 @@ function EditableText({
     );
   }
 
-  const commit = async () => {
+  const commit = () => {
     const next = draft;
+    const previous = savedValue;
     setEditing(false);
-    if (next === savedValue) return;
-    try {
-      await onSave(next);
-      setSavedValue(next);
-      setError(null);
-    } catch {
+    if (next === previous) return;
+    // Optimistic: show the new text and fire the save toast immediately;
+    // only roll back if the request actually fails.
+    setSavedValue(next);
+    setError(null);
+    onSave(next).catch(() => {
+      setSavedValue(previous);
       setError("Couldn't save that change. Try again.");
-    }
+    });
   };
 
   return (
