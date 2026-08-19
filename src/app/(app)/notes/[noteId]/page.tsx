@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser, createServerSupabaseClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
-import { getNote } from "@/lib/notes/queries";
+import { getNote, markNoteOpened } from "@/lib/notes/queries";
 import { NoteEditorPage } from "@/components/notes/note-editor-page";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,8 @@ export default async function NotePage({
   if (!note) {
     notFound();
   }
+
+  await markNoteOpened(supabase, noteId);
 
   return <NoteEditorPage note={note} />;
 }
