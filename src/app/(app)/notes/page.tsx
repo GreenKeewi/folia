@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function NotesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tags?: string }>;
+  searchParams: Promise<{ tags?: string | string[] }>;
 }) {
   const user = await getCurrentUser();
   if (!user) {
@@ -19,7 +19,8 @@ export default async function NotesPage({
   }
 
   const { tags } = await searchParams;
-  const selectedTags = tags ? tags.split(",").filter(Boolean) : [];
+  const tagsParam = Array.isArray(tags) ? tags.join(",") : (tags ?? "");
+  const selectedTags = tagsParam.split(",").filter(Boolean);
 
   const supabase = await createServerSupabaseClient();
   const [notes, folders] = await Promise.all([
@@ -29,6 +30,7 @@ export default async function NotesPage({
 
   return (
     <GalleryPage
+      key={selectedTags.join(",")}
       initialNotes={notes}
       folders={folders}
       selectedTags={selectedTags}

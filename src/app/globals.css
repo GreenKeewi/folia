@@ -411,13 +411,14 @@ p {
 .t-clear-mirror {
   opacity: 0;
 }
-.t-clear.has-value .t-clear-mirror,
 .t-clear.is-clearing .t-clear-mirror {
   opacity: 1;
 }
 /* Hide the input's own glyphs while the mirror owns them so the
-   cleared text doesn't double-render with the fly-up. */
-.t-clear.has-value > input,
+   cleared text doesn't double-render with the fly-up. Scoped to
+   is-clearing only — outside the dissolve animation the real input
+   renders its own text so caret position, scroll, and selection stay
+   correct for long values. */
 .t-clear.is-clearing > input {
   -webkit-text-fill-color: transparent;
 }

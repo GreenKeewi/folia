@@ -36,7 +36,7 @@ export function Sidebar({
     const el = tagGroupRef.current;
     if (!el) return;
     return attachAvatarGroupHover(el);
-  }, [tags]);
+  }, [tags, collapsed]);
 
   return (
     <aside

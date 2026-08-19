@@ -594,7 +594,7 @@ function EmptyState({
           No notes match that search.
         </p>
         <p className="t-stagger-line t-stagger-line--2 mt-2 text-sm text-stone-500">
-          Try a different word, or check another folder.
+          Try a different word, or clear your tag filters.
         </p>
         <button
           type="button"
