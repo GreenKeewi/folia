@@ -68,27 +68,6 @@ export function FinalizedNoteView({
         </p>
       )}
 
-      {note.tags && note.tags.length > 0 && (
-        <>
-          <h3 id="tags-heading" className="sr-only">
-            Topics
-          </h3>
-          <ul
-            aria-labelledby="tags-heading"
-            className="mt-4 flex flex-wrap gap-2"
-          >
-            {note.tags.map((tag) => (
-              <li
-                key={tag}
-                className="rounded-full bg-sage-100 px-3 py-1 text-xs text-sage-800"
-              >
-                {tag}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
       {note.todos.length > 0 && (
         <section aria-labelledby="final-todos-heading" className="mt-8">
           <h3

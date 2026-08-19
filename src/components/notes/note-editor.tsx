@@ -170,19 +170,6 @@ export function NoteEditor({
           )}
         </div>
 
-        {note.tags.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {note.tags.map((tag) => (
-              <li
-                key={tag}
-                className="rounded-full bg-sage-100 px-3 py-1 text-xs text-sage-800"
-              >
-                {tag}
-              </li>
-            ))}
-          </ul>
-        )}
-
         <div className="mt-6">
           <AudioPlayer ref={audioRef} audioUrl={note.audioUrl} />
         </div>

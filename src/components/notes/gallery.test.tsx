@@ -11,18 +11,16 @@ const NOTE: NoteSummary = {
   durationSeconds: 300,
   folderId: null,
   snippet: "A derivative is the instantaneous rate of change.",
-  tags: ["math", "calculus"],
 };
 
 describe("NotesGallery", () => {
-  it("renders notes with title, snippet, date and tags", () => {
+  it("renders notes with title, snippet, and date", () => {
     render(<NotesGallery initialNotes={[NOTE]} folders={[]} selectedTags={[]} />);
 
     expect(screen.getByText("The derivative")).toBeInTheDocument();
     expect(
       screen.getByText(/instantaneous rate of change/i),
     ).toBeInTheDocument();
-    expect(screen.getByText("math")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /the derivative/i })).toHaveAttribute(
       "href",
       "/notes/note-1",

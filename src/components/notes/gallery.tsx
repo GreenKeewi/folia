@@ -145,23 +145,9 @@ function NoteCard({
             {note.snippet}
           </p>
         )}
-        <div className="mt-4 flex items-end justify-between gap-3">
-          <p className="tnum text-xs text-stone-400">
-            {formatDate(note.createdAt)}
-          </p>
-          {note.tags.length > 0 && (
-            <ul className="flex flex-wrap justify-end gap-1.5">
-              {note.tags.slice(0, 3).map((tag) => (
-                <li
-                  key={tag}
-                  className="rounded-full bg-sage-100 px-2.5 py-0.5 text-[11px] text-sage-800 transition-colors duration-200 ease-out group-hover:bg-sage-200"
-                >
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <p className="tnum mt-4 text-xs text-stone-400">
+          {formatDate(note.createdAt)}
+        </p>
       </a>
 
       {onDelete && (
