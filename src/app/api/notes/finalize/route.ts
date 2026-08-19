@@ -1,6 +1,7 @@
-import { getCurrentUser } from "@/lib/supabase/server";
+import { getCurrentUser, createServerSupabaseClient } from "@/lib/supabase/server";
 import { finalizeNote } from "@/lib/finalize";
 import { resolveFinalizeOverrides } from "@/lib/finalize/llm";
+import { listSubjectLabels } from "@/lib/notes/queries";
 import {
   parseRawTodos,
   parseStructuredBlocks,
@@ -67,11 +68,15 @@ export async function POST(request: Request) {
   }
 
   try {
+    const supabase = await createServerSupabaseClient();
+    const existingSubjects = (await listSubjectLabels(supabase)).map((s) => s.label);
+
     const note = await finalizeNote(
       {
         transcript,
         blocks: parseStructuredBlocks(blocks),
         todos: parseRawTodos(todos),
+        existingSubjects,
       },
       resolveFinalizeOverrides(),
     );

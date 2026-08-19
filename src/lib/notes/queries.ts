@@ -151,6 +151,24 @@ export async function listFolders(
   return ((data ?? []) as RawFolder[]).map(toFolder);
 }
 
+export interface SubjectOption {
+  id: string;
+  label: string;
+}
+
+/** The filter bar's Subject options: every subject the user's notes have been classified into. */
+export async function listSubjectLabels(
+  supabase: SupabaseClient,
+): Promise<SubjectOption[]> {
+  const { data, error } = await supabase
+    .from("subjects")
+    .select("id, label")
+    .order("label", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SubjectOption[];
+}
+
 export async function createFolder(
   supabase: SupabaseClient,
   { userId, name, color }: { userId: string; name: string; color?: string | null },

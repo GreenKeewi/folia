@@ -6,6 +6,8 @@ import {
   getNote,
   listFolders,
   listNotes,
+  listSubjectLabels,
+  markNoteOpened,
   updateNoteBlockContent,
 } from "./queries";
 
@@ -17,7 +19,20 @@ interface Builder {
   [method: string]: unknown;
 }
 
-const CHAINED = ["select", "eq", "in", "order", "insert", "update", "delete", "textSearch"];
+const CHAINED = [
+  "select",
+  "eq",
+  "in",
+  "order",
+  "insert",
+  "update",
+  "delete",
+  "textSearch",
+  "gte",
+  "lte",
+  "is",
+  "not",
+];
 const TERMINAL = ["single", "maybeSingle"];
 
 /**
@@ -140,6 +155,64 @@ describe("listNotes", () => {
     });
 
     expect(callsTo(notes, "eq")).toEqual([["folder_id", "folder-1"]]);
+  });
+
+  it("filters to a subject when one is selected", async () => {
+    const notes = builder(ok([summaryRow]));
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      subjectId: "subject-1",
+    });
+
+    expect(callsTo(notes, "eq")).toContainEqual(["subject_id", "subject-1"]);
+  });
+
+  it("filters to notes edited in the last 7 days when recentlyEdited is set", async () => {
+    const notes = builder(ok([summaryRow]));
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      recentlyEdited: true,
+    });
+
+    expect(callsTo(notes, "gte")[0][0]).toBe("updated_at");
+  });
+
+  it("filters to unopened notes when unreadOnly is set", async () => {
+    const notes = builder(ok([summaryRow]));
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      unreadOnly: true,
+    });
+
+    expect(callsTo(notes, "is")).toContainEqual(["opened_at", null]);
+  });
+
+  it("buckets notes by duration terciles computed over the user's full note set", async () => {
+    // Durations: 10, 20, 30, 40, 50, 60 seconds — terciles split at the
+    // 33rd/67th percentile: short = [10,20], medium = [30,40], long = [50,60].
+    const notes = builder(
+      ok([
+        { duration_seconds: 10 },
+        { duration_seconds: 20 },
+        { duration_seconds: 30 },
+        { duration_seconds: 40 },
+        { duration_seconds: 50 },
+        { duration_seconds: 60 },
+      ]),
+      ok([summaryRow]),
+    );
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      durationBucket: "short",
+    });
+
+    // First query reads all durations to compute bucket bounds, second
+    // query applies the resulting lte() bound.
+    expect(callsTo(notes, "lte")).toContainEqual(["duration_seconds", 20]);
   });
 
   it("searches titles and transcripts, then loads the union of the matches", async () => {
@@ -272,6 +345,48 @@ describe("folders", () => {
     expect(callsTo(folders, "insert")).toEqual([
       [{ user_id: "user-1", name: "Physics", color: null }],
     ]);
+  });
+});
+
+describe("listSubjectLabels", () => {
+  it("returns subjects with their ids, ordered by the server-side sort", async () => {
+    const subjects = builder(
+      ok([
+        { id: "s-1", label: "Calculus" },
+        { id: "s-2", label: "History" },
+      ]),
+    );
+
+    await expect(listSubjectLabels(client({ subjects }))).resolves.toEqual([
+      { id: "s-1", label: "Calculus" },
+      { id: "s-2", label: "History" },
+    ]);
+    expect(callsTo(subjects, "order")).toEqual([["label", { ascending: true }]]);
+  });
+
+  it("surfaces a query failure", async () => {
+    const subjects = builder({ data: null, error: { message: "boom" } });
+
+    await expect(listSubjectLabels(client({ subjects }))).rejects.toThrow("boom");
+  });
+});
+
+describe("markNoteOpened", () => {
+  it("sets opened_at when the note has not been opened yet", async () => {
+    const notes = builder(ok({ opened_at: null }), ok({}));
+
+    await markNoteOpened(client({ notes }), "note-1");
+
+    expect(callsTo(notes, "update")).toHaveLength(1);
+    expect(callsTo(notes, "update")[0][0]).toHaveProperty("opened_at");
+  });
+
+  it("does nothing when the note was already opened", async () => {
+    const notes = builder(ok({ opened_at: "2026-08-01T00:00:00Z" }));
+
+    await markNoteOpened(client({ notes }), "note-1");
+
+    expect(callsTo(notes, "update")).toHaveLength(0);
   });
 });
 

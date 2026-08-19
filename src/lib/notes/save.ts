@@ -89,7 +89,56 @@ export async function saveFinalizedNote(
     }
   }
 
+  if (finalizedNote.subject && finalizedNote.subject.trim()) {
+    try {
+      const subjectId = await resolveSubjectId(supabase, userId, finalizedNote.subject.trim());
+      const { error: subjectError } = await supabase
+        .from("notes")
+        .update({ subject_id: subjectId })
+        .eq("id", noteId);
+      if (subjectError) throw new Error(subjectError.message);
+    } catch {
+      warnings.push("This note's subject couldn't be saved.");
+    }
+  }
+
   return { noteId, warnings };
+}
+
+/**
+ * Finds the user's existing subject row for this label, or creates one.
+ * Two round trips (select, then insert-on-miss) rather than a single
+ * upsert: the unique `(user_id, label)` index still guards against a
+ * race inserting a duplicate, but a plain select-then-insert keeps the
+ * happy path (label already exists) a single read, matching how this
+ * file already treats tags/blocks as separate, independently-failable
+ * writes rather than one large transaction.
+ */
+async function resolveSubjectId(
+  supabase: SupabaseClient,
+  userId: string,
+  label: string,
+): Promise<string> {
+  const { data: existing, error: selectError } = await supabase
+    .from("subjects")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("label", label)
+    .maybeSingle();
+
+  if (selectError) throw new Error(selectError.message);
+  if (existing) return (existing as { id: string }).id;
+
+  const { data: created, error: insertError } = await supabase
+    .from("subjects")
+    .insert({ user_id: userId, label })
+    .select("id")
+    .single();
+
+  if (insertError || !created) {
+    throw new Error(insertError?.message ?? "Could not create subject.");
+  }
+  return (created as { id: string }).id;
 }
 
 function buildBlockRows({
