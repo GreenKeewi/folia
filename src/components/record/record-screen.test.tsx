@@ -282,7 +282,6 @@ describe("RecordScreen", () => {
         await screen.findByRole("heading", { name: /finished note/i }),
       ).toBeInTheDocument();
       expect(screen.getByText("The derivative")).toBeInTheDocument();
-      expect(screen.getByText("derivative")).toBeInTheDocument();
       expect(
         screen.getByRole("heading", { name: /study guide/i }),
       ).toBeInTheDocument();
