@@ -13,9 +13,18 @@ const NOTE: NoteSummary = {
   snippet: "A derivative is the instantaneous rate of change.",
 };
 
+const NO_FILTERS = {
+  subjectId: null,
+  durationBucket: null,
+  recentlyEdited: false,
+  unreadOnly: false,
+} as const;
+
 describe("NotesGallery", () => {
   it("renders notes with title, snippet, and date", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} selectedTags={[]} />);
+    render(
+      <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
 
     expect(screen.getByText("The derivative")).toBeInTheDocument();
     expect(
@@ -28,13 +37,17 @@ describe("NotesGallery", () => {
   });
 
   it("shows a warm empty state when there are no notes", () => {
-    render(<NotesGallery initialNotes={[]} folders={[]} selectedTags={[]} />);
+    render(
+      <NotesGallery initialNotes={[]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
 
     expect(screen.getByText(/no notes yet/i)).toBeInTheDocument();
   });
 
   it("always has a one-click + New note link to /record", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} selectedTags={[]} />);
+    render(
+      <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
 
     expect(screen.getByRole("link", { name: /new note/i })).toHaveAttribute(
       "href",
@@ -49,7 +62,8 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
-        selectedTags={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
         fetchNotes={fetchNotes}
       />,
     );
@@ -61,7 +75,7 @@ describe("NotesGallery", () => {
         expect(fetchNotes).toHaveBeenCalledWith({
           folderId: null,
           search: "tides",
-          tags: [],
+          filters: NO_FILTERS,
         }),
       { timeout: 2000 },
     );
@@ -74,7 +88,8 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
-        selectedTags={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
         fetchNotes={fetchNotes}
       />,
     );
@@ -85,7 +100,9 @@ describe("NotesGallery", () => {
   });
 
   it("hides the delete affordance entirely when no delete transport is wired", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} selectedTags={[]} />);
+    render(
+      <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
 
     expect(
       screen.queryByRole("button", { name: /delete note/i }),
@@ -99,7 +116,8 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
-        selectedTags={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
         deleteNote={deleteNote}
       />,
     );
@@ -120,7 +138,8 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
-        selectedTags={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
         deleteNote={deleteNote}
       />,
     );
@@ -132,36 +151,37 @@ describe("NotesGallery", () => {
     expect(screen.getByText("The derivative")).toBeInTheDocument();
   });
 
-  it("sends selected tags as repeated tag params on the initial debounced fetch", async () => {
+  it("sends the active filters on the debounced fetch", async () => {
     const fetchNotes = vi.fn().mockResolvedValue([]);
     render(
       <NotesGallery
         initialNotes={[]}
         folders={[]}
-        selectedTags={["biology"]}
+        subjects={[{ id: "s-1", label: "Calculus" }]}
+        filters={NO_FILTERS}
         fetchNotes={fetchNotes}
       />,
     );
 
-    const search = screen.getByLabelText(/search/i);
-    await userEvent.type(search, "x");
+    await userEvent.selectOptions(screen.getByLabelText(/subject/i), "s-1");
     await waitFor(() =>
       expect(fetchNotes).toHaveBeenCalledWith(
-        expect.objectContaining({ tags: ["biology"] }),
+        expect.objectContaining({ filters: expect.objectContaining({ subjectId: "s-1" }) }),
       ),
     );
   });
 
-  it("shows a tag-specific empty state when a tag filter matches nothing", () => {
+  it("shows a filter-specific empty state when a filter matches nothing", () => {
     render(
       <NotesGallery
         initialNotes={[]}
         folders={[]}
-        selectedTags={["nonexistent-tag"]}
+        subjects={[]}
+        filters={{ ...NO_FILTERS, subjectId: "s-1" }}
       />,
     );
     expect(
-      screen.getByText(/no notes match the selected tags/i),
+      screen.getByText(/no notes match the selected filters/i),
     ).toBeInTheDocument();
   });
 });

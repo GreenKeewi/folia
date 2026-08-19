@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Folder, NoteSummary } from "@/lib/notes/queries";
+import type { Folder, NoteSummary, SubjectOption } from "@/lib/notes/queries";
+import { FilterBar, type FilterState } from "./filter-bar";
 import {
   IconMic,
   IconSearch,
@@ -12,12 +13,13 @@ import {
 export interface NotesGalleryProps {
   initialNotes: NoteSummary[];
   folders: Folder[];
-  selectedTags: string[];
+  subjects: SubjectOption[];
+  filters: FilterState;
   /** Injectable so tests can swap the search/filter transport. */
   fetchNotes?: (params: {
     folderId: string | null;
     search: string;
-    tags: string[];
+    filters: FilterState;
   }) => Promise<NoteSummary[]>;
   onCreateFolder?: (name: string) => Promise<Folder>;
   /** Deletes a note server-side; resolves once the note is gone. */
@@ -32,12 +34,15 @@ const DELETE_ARM_TIMEOUT_MS = 4000;
 async function defaultFetchNotes(params: {
   folderId: string | null;
   search: string;
-  tags: string[];
+  filters: FilterState;
 }): Promise<NoteSummary[]> {
   const query = new URLSearchParams();
   if (params.folderId) query.set("folderId", params.folderId);
   if (params.search) query.set("q", params.search);
-  for (const tag of params.tags) query.append("tag", tag);
+  if (params.filters.subjectId) query.set("subject", params.filters.subjectId);
+  if (params.filters.durationBucket) query.set("duration", params.filters.durationBucket);
+  if (params.filters.recentlyEdited) query.set("edited", "1");
+  if (params.filters.unreadOnly) query.set("unread", "1");
 
   const response = await fetch(`/api/notes/search?${query.toString()}`);
   if (!response.ok) throw new Error("Could not load notes.");
@@ -198,7 +203,8 @@ function NoteCard({
 export function NotesGallery({
   initialNotes,
   folders,
-  selectedTags,
+  subjects,
+  filters: initialFilters,
   fetchNotes = defaultFetchNotes,
   onCreateFolder,
   deleteNote,
@@ -206,6 +212,7 @@ export function NotesGallery({
   const [notes, setNotes] = useState(initialNotes);
   const [folderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [folderList] = useState(folders);
@@ -224,9 +231,9 @@ export function NotesGallery({
   const skipInitialFetch = useRef(true);
 
   const runFetch = useCallback(
-    (nextFolderId: string | null, nextSearch: string) => {
+    (nextFolderId: string | null, nextSearch: string, nextFilters: FilterState) => {
       setIsLoading(true);
-      fetchNotes({ folderId: nextFolderId, search: nextSearch, tags: selectedTags })
+      fetchNotes({ folderId: nextFolderId, search: nextSearch, filters: nextFilters })
         .then((result) => {
           setNotes(result);
           setLoadError(false);
@@ -238,7 +245,7 @@ export function NotesGallery({
         })
         .finally(() => setIsLoading(false));
     },
-    [fetchNotes, selectedTags],
+    [fetchNotes],
   );
 
   useEffect(() => {
@@ -247,11 +254,17 @@ export function NotesGallery({
       return;
     }
     const handle = setTimeout(() => {
-      runFetch(folderId, search);
+      runFetch(folderId, search, filters);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, folderId, selectedTags]);
+  }, [search, folderId, filters]);
+
+  const hasActiveFilters =
+    filters.subjectId !== null ||
+    filters.durationBucket !== null ||
+    filters.recentlyEdited ||
+    filters.unreadOnly;
 
   const activeFolderName = useMemo(
     () => folderList.find((f) => f.id === folderId)?.name ?? null,
@@ -462,6 +475,13 @@ export function NotesGallery({
               </button>
             )}
           </div>
+
+          <FilterBar
+            subjects={subjects}
+            filters={filters}
+            onFiltersChange={setFilters}
+          />
+
           {isLoading && (
             <p role="status" className="sr-only">
               Searching your notes…
@@ -478,7 +498,7 @@ export function NotesGallery({
               </p>
               <button
                 type="button"
-                onClick={() => runFetch(folderId, search)}
+                onClick={() => runFetch(folderId, search, filters)}
                 className="mt-4 rounded-full border border-stone-300 px-4 py-1.5 text-xs font-medium text-stone-700 transition-colors duration-200 ease-out hover:border-sage-400 hover:text-sage-800 active:scale-[0.98]"
               >
                 Try again
@@ -490,7 +510,7 @@ export function NotesGallery({
             <EmptyState
               hasSearch={Boolean(search.trim())}
               hasFolder={Boolean(folderId)}
-              hasTags={selectedTags.length > 0}
+              hasFilters={hasActiveFilters}
               onClearSearch={() => setSearch("")}
             />
           ) : (
@@ -552,12 +572,12 @@ function bezier(str: string): (t: number) => number {
 function EmptyState({
   hasSearch,
   hasFolder,
-  hasTags,
+  hasFilters,
   onClearSearch,
 }: {
   hasSearch: boolean;
   hasFolder: boolean;
-  hasTags: boolean;
+  hasFilters: boolean;
   onClearSearch: () => void;
 }) {
   const staggerRef = useRef<HTMLDivElement>(null);
@@ -571,7 +591,7 @@ function EmptyState({
     el.classList.remove("is-shown");
     void el.offsetHeight;
     el.classList.add("is-shown");
-  }, [hasSearch, hasTags, hasFolder]);
+  }, [hasSearch, hasFilters, hasFolder]);
 
   if (hasSearch) {
     return (
@@ -580,7 +600,7 @@ function EmptyState({
           No notes match that search.
         </p>
         <p className="t-stagger-line t-stagger-line--2 mt-2 text-sm text-stone-500">
-          Try a different word, or clear your tag filters.
+          Try a different word, or clear your filters.
         </p>
         <button
           type="button"
@@ -593,11 +613,11 @@ function EmptyState({
     );
   }
 
-  if (hasTags) {
+  if (hasFilters) {
     return (
       <div ref={staggerRef} className="t-stagger mt-16 text-center">
         <p className="t-stagger-line t-stagger-line--1 font-serif text-xl italic text-stone-400">
-          No notes match the selected tags.
+          No notes match the selected filters.
         </p>
       </div>
     );

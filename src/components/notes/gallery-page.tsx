@@ -1,22 +1,32 @@
 "use client";
 
-import type { Folder, NoteSummary } from "@/lib/notes/queries";
+import type { Folder, NoteSummary, SubjectOption, DurationBucket } from "@/lib/notes/queries";
 import { NotesGallery } from "./gallery";
+
+export interface GalleryFilters {
+  subjectId: string | null;
+  durationBucket: DurationBucket | null;
+  recentlyEdited: boolean;
+  unreadOnly: boolean;
+}
 
 export function GalleryPage({
   initialNotes,
   folders,
-  selectedTags,
+  subjects,
+  filters,
 }: {
   initialNotes: NoteSummary[];
   folders: Folder[];
-  selectedTags: string[];
+  subjects: SubjectOption[];
+  filters: GalleryFilters;
 }) {
   return (
     <NotesGallery
       initialNotes={initialNotes}
       folders={folders}
-      selectedTags={selectedTags}
+      subjects={subjects}
+      filters={filters}
       onCreateFolder={async (name) => {
         const response = await fetch("/api/folders", {
           method: "POST",

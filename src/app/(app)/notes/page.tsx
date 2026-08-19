@@ -1,39 +1,54 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser, createServerSupabaseClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
-import { listFolders, listNotes } from "@/lib/notes/queries";
+import {
+  listFolders,
+  listNotes,
+  listSubjectLabels,
+  type DurationBucket,
+} from "@/lib/notes/queries";
 import { GalleryPage } from "@/components/notes/gallery-page";
 
-// Branches on the session and reads user-scoped data, so it must never be
-// prerendered.
 export const dynamic = "force-dynamic";
+
+const DURATION_BUCKETS: readonly DurationBucket[] = ["short", "medium", "long"];
 
 export default async function NotesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tags?: string | string[] }>;
+  searchParams: Promise<{
+    subject?: string;
+    duration?: string;
+    edited?: string;
+    unread?: string;
+  }>;
 }) {
   const user = await getCurrentUser();
   if (!user) {
     redirect(SIGN_IN_PATH);
   }
 
-  const { tags } = await searchParams;
-  const tagsParam = Array.isArray(tags) ? tags.join(",") : (tags ?? "");
-  const selectedTags = tagsParam.split(",").filter(Boolean);
+  const params = await searchParams;
+  const subjectId = params.subject ?? null;
+  const durationBucket = DURATION_BUCKETS.includes(params.duration as DurationBucket)
+    ? (params.duration as DurationBucket)
+    : null;
+  const recentlyEdited = params.edited === "1";
+  const unreadOnly = params.unread === "1";
 
   const supabase = await createServerSupabaseClient();
-  const [notes, folders] = await Promise.all([
-    listNotes(supabase, { tagLabels: selectedTags }),
+  const [notes, folders, subjects] = await Promise.all([
+    listNotes(supabase, { subjectId, durationBucket, recentlyEdited, unreadOnly }),
     listFolders(supabase),
+    listSubjectLabels(supabase),
   ]);
 
   return (
     <GalleryPage
-      key={selectedTags.join(",")}
       initialNotes={notes}
       folders={folders}
-      selectedTags={selectedTags}
+      subjects={subjects}
+      filters={{ subjectId, durationBucket, recentlyEdited, unreadOnly }}
     />
   );
 }
