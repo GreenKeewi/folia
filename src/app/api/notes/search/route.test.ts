@@ -16,6 +16,40 @@ vi.mock("@/lib/supabase/server", () => ({
 import { GET } from "./route";
 
 describe("GET /api/notes/search", () => {
+  it("passes subject, duration, edited, and unread params through", async () => {
+    const request = new Request(
+      "http://localhost/api/notes/search?subject=subject-1&duration=short&edited=1&unread=1",
+    );
+
+    await GET(request);
+
+    expect(listNotesMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        subjectId: "subject-1",
+        durationBucket: "short",
+        recentlyEdited: true,
+        unreadOnly: true,
+      }),
+    );
+  });
+
+  it("omits the new filters when their params are absent", async () => {
+    const request = new Request("http://localhost/api/notes/search?q=cells");
+
+    await GET(request);
+
+    expect(listNotesMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        subjectId: null,
+        durationBucket: null,
+        recentlyEdited: false,
+        unreadOnly: false,
+      }),
+    );
+  });
+
   it("returns 401 when signed out", async () => {
     getCurrentUserMock.mockResolvedValueOnce(null as never);
     const request = new Request("http://localhost/api/notes/search");
