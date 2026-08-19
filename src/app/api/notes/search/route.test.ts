@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-const listNotesMock = vi.fn(async () => []);
-const getCurrentUserMock = vi.fn(async () => ({ id: "user-1", email: "a@b.com" }));
+const listNotesMock = vi.fn(async (..._args: unknown[]) => [] as unknown[]);
+const getCurrentUserMock = vi.fn(
+  async (..._args: unknown[]) => ({ id: "user-1", email: "a@b.com" }) as { id: string; email: string } | null,
+);
 
 vi.mock("@/lib/notes/queries", () => ({
   listNotes: (...args: unknown[]) => listNotesMock(...args),
