@@ -13,6 +13,8 @@ import {
 } from "@/components/record/blocks";
 import { AppHeader } from "@/components/app-header";
 import { IconArrowLeft, IconPlay, IconTrash, IconX } from "@/components/icons";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { CheckCircle2 } from "lucide-react";
 
 export interface NoteEditorProps {
   note: NoteDetail;
@@ -253,29 +255,16 @@ function SaveToast({ message, token }: { message: string | null; token: number }
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed bottom-6 right-6 z-50"
+      className="pointer-events-none fixed bottom-6 right-6 z-50 w-full max-w-xs"
     >
       {message && (
-        <div
+        <Alert
           key={token}
-          className="animate-save-toast pointer-events-auto flex items-center gap-2 rounded-full border border-sage-200 bg-canvas-raised px-4 py-2 text-sm font-medium text-sage-800 shadow-lg"
+          className="animate-save-toast pointer-events-auto shadow-lg"
         >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            className="h-4 w-4 shrink-0 text-sage-600"
-            aria-hidden="true"
-          >
-            <path
-              d="m3 8.5 3.4 3.4L13 4.7"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {message}
-        </div>
+          <CheckCircle2 className="text-sage-600" />
+          <AlertDescription className="text-stone-800">{message}</AlertDescription>
+        </Alert>
       )}
     </div>
   );
