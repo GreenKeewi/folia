@@ -76,7 +76,7 @@ export async function listNotes(
   }
   if (unreadOnly) query = query.is("opened_at", null);
   if (durationRange) {
-    if (durationRange.min !== null) query = query.gte("duration_seconds", durationRange.min);
+    if (durationRange.min !== null) query = query.gt("duration_seconds", durationRange.min);
     if (durationRange.max !== null) query = query.lte("duration_seconds", durationRange.max);
   }
 
