@@ -50,6 +50,7 @@ export function NoteEditor({
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const { message: savedToast, token: savedToastToken, show: showSavedToast } = useSaveToast();
 
   useEffect(() => {
     if (!deleteArmed) return;
@@ -91,6 +92,7 @@ export function NoteEditor({
     setEditingTitle(false);
     try {
       await onUpdateTitle?.(next);
+      showSavedToast();
     } catch {
       setTitleError("Couldn't save the title. Try again.");
     }
@@ -195,7 +197,10 @@ export function NoteEditor({
               onSeek={seekTo}
               onSave={
                 onUpdateBlock
-                  ? (content) => onUpdateBlock(block.id, content)
+                  ? async (content) => {
+                      await onUpdateBlock(block.id, content);
+                      showSavedToast();
+                    }
                   : undefined
               }
             />
@@ -214,7 +219,65 @@ export function NoteEditor({
           </div>
         </aside>
       </div>
+
+      <SaveToast message={savedToast} token={savedToastToken} />
     </main>
+  );
+}
+
+/** How long the "Saved" toast stays visible before fading out. */
+const SAVE_TOAST_TIMEOUT_MS = 2200;
+
+/**
+ * Bumping `key` re-triggers the toast even if the message text is
+ * identical to the last one shown (e.g. two quick edits in a row).
+ */
+function useSaveToast() {
+  const [state, setState] = useState<{ message: string; key: number } | null>(null);
+
+  useEffect(() => {
+    if (!state) return;
+    const handle = setTimeout(() => setState(null), SAVE_TOAST_TIMEOUT_MS);
+    return () => clearTimeout(handle);
+  }, [state]);
+
+  return {
+    message: state?.message ?? null,
+    token: state?.key ?? 0,
+    show: (message = "Saved") =>
+      setState((prev) => ({ message, key: (prev?.key ?? 0) + 1 })),
+  };
+}
+
+function SaveToast({ message, token }: { message: string | null; token: number }) {
+  return (
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed bottom-6 right-6 z-50"
+    >
+      {message && (
+        <div
+          key={token}
+          className="animate-save-toast pointer-events-auto flex items-center gap-2 rounded-full border border-sage-200 bg-canvas-raised px-4 py-2 text-sm font-medium text-sage-800 shadow-lg"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            className="h-4 w-4 shrink-0 text-sage-600"
+            aria-hidden="true"
+          >
+            <path
+              d="m3 8.5 3.4 3.4L13 4.7"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          {message}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -470,6 +533,11 @@ function EditableText({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  // Tracks the last value we know is saved (or the server-given value), so
+  // the display doesn't snap back to the stale `value` prop after a commit —
+  // the parent's note data isn't re-fetched after every block save.
+  const [savedValue, setSavedValue] = useState(value);
+  const [error, setError] = useState<string | null>(null);
 
   if (!onSave) {
     return <p className={className}>{value}</p>;
@@ -477,22 +545,38 @@ function EditableText({
 
   if (!editing) {
     return (
-      <button
-        type="button"
-        onClick={() => {
-          setDraft(value);
-          setEditing(true);
-        }}
-        className={`${className} block w-full rounded-lg px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-sage-50`}
-      >
-        {value}
-      </button>
+      <div>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(savedValue);
+            setError(null);
+            setEditing(true);
+          }}
+          className={`${className} block w-full rounded-lg px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-sage-50`}
+        >
+          {savedValue}
+        </button>
+        {error && (
+          <p role="alert" className="mt-1 px-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
     );
   }
 
   const commit = async () => {
+    const next = draft;
     setEditing(false);
-    if (draft !== value) await onSave(draft);
+    if (next === savedValue) return;
+    try {
+      await onSave(next);
+      setSavedValue(next);
+      setError(null);
+    } catch {
+      setError("Couldn't save that change. Try again.");
+    }
   };
 
   return (
