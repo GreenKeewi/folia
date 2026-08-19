@@ -12,10 +12,12 @@ import {
 export interface NotesGalleryProps {
   initialNotes: NoteSummary[];
   folders: Folder[];
+  selectedTags: string[];
   /** Injectable so tests can swap the search/filter transport. */
   fetchNotes?: (params: {
     folderId: string | null;
     search: string;
+    tags: string[];
   }) => Promise<NoteSummary[]>;
   onCreateFolder?: (name: string) => Promise<Folder>;
   /** Deletes a note server-side; resolves once the note is gone. */
@@ -30,10 +32,12 @@ const DELETE_ARM_TIMEOUT_MS = 4000;
 async function defaultFetchNotes(params: {
   folderId: string | null;
   search: string;
+  tags: string[];
 }): Promise<NoteSummary[]> {
   const query = new URLSearchParams();
   if (params.folderId) query.set("folderId", params.folderId);
   if (params.search) query.set("q", params.search);
+  for (const tag of params.tags) query.append("tag", tag);
 
   const response = await fetch(`/api/notes/search?${query.toString()}`);
   if (!response.ok) throw new Error("Could not load notes.");
@@ -208,6 +212,7 @@ function NoteCard({
 export function NotesGallery({
   initialNotes,
   folders,
+  selectedTags,
   fetchNotes = defaultFetchNotes,
   onCreateFolder,
   deleteNote,
@@ -228,7 +233,7 @@ export function NotesGallery({
   const runFetch = useCallback(
     (nextFolderId: string | null, nextSearch: string) => {
       setIsLoading(true);
-      fetchNotes({ folderId: nextFolderId, search: nextSearch })
+      fetchNotes({ folderId: nextFolderId, search: nextSearch, tags: selectedTags })
         .then((result) => {
           setNotes(result);
           setLoadError(false);
@@ -240,7 +245,7 @@ export function NotesGallery({
         })
         .finally(() => setIsLoading(false));
     },
-    [fetchNotes],
+    [fetchNotes, selectedTags],
   );
 
   useEffect(() => {
@@ -253,7 +258,7 @@ export function NotesGallery({
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, folderId]);
+  }, [search, folderId, selectedTags]);
 
   const activeFolderName = useMemo(
     () => folderList.find((f) => f.id === folderId)?.name ?? null,
@@ -363,6 +368,7 @@ export function NotesGallery({
             <EmptyState
               hasSearch={Boolean(search.trim())}
               hasFolder={Boolean(folderId)}
+              hasTags={selectedTags.length > 0}
               onClearSearch={() => setSearch("")}
             />
           ) : (
@@ -399,10 +405,12 @@ function formatDate(value: string) {
 function EmptyState({
   hasSearch,
   hasFolder,
+  hasTags,
   onClearSearch,
 }: {
   hasSearch: boolean;
   hasFolder: boolean;
+  hasTags: boolean;
   onClearSearch: () => void;
 }) {
   if (hasSearch) {
@@ -421,6 +429,16 @@ function EmptyState({
         >
           Clear search
         </button>
+      </div>
+    );
+  }
+
+  if (hasTags) {
+    return (
+      <div className="folia-pop mt-16 text-center">
+        <p className="font-serif text-xl italic text-stone-400">
+          No notes match the selected tags.
+        </p>
       </div>
     );
   }

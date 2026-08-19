@@ -6,14 +6,17 @@ import { NotesGallery } from "./gallery";
 export function GalleryPage({
   initialNotes,
   folders,
+  selectedTags,
 }: {
   initialNotes: NoteSummary[];
   folders: Folder[];
+  selectedTags: string[];
 }) {
   return (
     <NotesGallery
       initialNotes={initialNotes}
       folders={folders}
+      selectedTags={selectedTags}
       onCreateFolder={async (name) => {
         const response = await fetch("/api/folders", {
           method: "POST",

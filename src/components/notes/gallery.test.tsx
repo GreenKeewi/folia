@@ -16,7 +16,7 @@ const NOTE: NoteSummary = {
 
 describe("NotesGallery", () => {
   it("renders notes with title, snippet, date and tags", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} />);
+    render(<NotesGallery initialNotes={[NOTE]} folders={[]} selectedTags={[]} />);
 
     expect(screen.getByText("The derivative")).toBeInTheDocument();
     expect(
@@ -30,13 +30,13 @@ describe("NotesGallery", () => {
   });
 
   it("shows a warm empty state when there are no notes", () => {
-    render(<NotesGallery initialNotes={[]} folders={[]} />);
+    render(<NotesGallery initialNotes={[]} folders={[]} selectedTags={[]} />);
 
     expect(screen.getByText(/no notes yet/i)).toBeInTheDocument();
   });
 
   it("always has a one-click + New note link to /record", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} />);
+    render(<NotesGallery initialNotes={[NOTE]} folders={[]} selectedTags={[]} />);
 
     expect(screen.getByRole("link", { name: /new note/i })).toHaveAttribute(
       "href",
@@ -48,14 +48,23 @@ describe("NotesGallery", () => {
     const user = userEvent.setup();
     const fetchNotes = vi.fn(async () => [NOTE]);
     render(
-      <NotesGallery initialNotes={[NOTE]} folders={[]} fetchNotes={fetchNotes} />,
+      <NotesGallery
+        initialNotes={[NOTE]}
+        folders={[]}
+        selectedTags={[]}
+        fetchNotes={fetchNotes}
+      />,
     );
 
     await user.type(screen.getByLabelText(/search notes/i), "tides");
 
     await waitFor(
       () =>
-        expect(fetchNotes).toHaveBeenCalledWith({ folderId: null, search: "tides" }),
+        expect(fetchNotes).toHaveBeenCalledWith({
+          folderId: null,
+          search: "tides",
+          tags: [],
+        }),
       { timeout: 2000 },
     );
   });
@@ -64,7 +73,12 @@ describe("NotesGallery", () => {
     const user = userEvent.setup();
     const fetchNotes = vi.fn(async () => []);
     render(
-      <NotesGallery initialNotes={[NOTE]} folders={[]} fetchNotes={fetchNotes} />,
+      <NotesGallery
+        initialNotes={[NOTE]}
+        folders={[]}
+        selectedTags={[]}
+        fetchNotes={fetchNotes}
+      />,
     );
 
     await user.type(screen.getByLabelText(/search notes/i), "xyz");
@@ -73,7 +87,7 @@ describe("NotesGallery", () => {
   });
 
   it("hides the delete affordance entirely when no delete transport is wired", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} />);
+    render(<NotesGallery initialNotes={[NOTE]} folders={[]} selectedTags={[]} />);
 
     expect(
       screen.queryByRole("button", { name: /delete note/i }),
@@ -87,6 +101,7 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
+        selectedTags={[]}
         deleteNote={deleteNote}
       />,
     );
@@ -107,6 +122,7 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
+        selectedTags={[]}
         deleteNote={deleteNote}
       />,
     );
@@ -116,5 +132,38 @@ describe("NotesGallery", () => {
 
     expect(await screen.findByText(/delete failed/i)).toBeInTheDocument();
     expect(screen.getByText("The derivative")).toBeInTheDocument();
+  });
+
+  it("sends selected tags as repeated tag params on the initial debounced fetch", async () => {
+    const fetchNotes = vi.fn().mockResolvedValue([]);
+    render(
+      <NotesGallery
+        initialNotes={[]}
+        folders={[]}
+        selectedTags={["biology"]}
+        fetchNotes={fetchNotes}
+      />,
+    );
+
+    const search = screen.getByLabelText(/search/i);
+    await userEvent.type(search, "x");
+    await waitFor(() =>
+      expect(fetchNotes).toHaveBeenCalledWith(
+        expect.objectContaining({ tags: ["biology"] }),
+      ),
+    );
+  });
+
+  it("shows a tag-specific empty state when a tag filter matches nothing", () => {
+    render(
+      <NotesGallery
+        initialNotes={[]}
+        folders={[]}
+        selectedTags={["nonexistent-tag"]}
+      />,
+    );
+    expect(
+      screen.getByText(/no notes match the selected tags/i),
+    ).toBeInTheDocument();
   });
 });
