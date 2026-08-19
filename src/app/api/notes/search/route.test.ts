@@ -16,33 +16,6 @@ vi.mock("@/lib/supabase/server", () => ({
 import { GET } from "./route";
 
 describe("GET /api/notes/search", () => {
-  it("passes repeated tag params through as tagLabels", async () => {
-    const request = new Request(
-      "http://localhost/api/notes/search?tag=biology&tag=chemistry&q=cells",
-    );
-
-    await GET(request);
-
-    expect(listNotesMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        tagLabels: ["biology", "chemistry"],
-        search: "cells",
-      }),
-    );
-  });
-
-  it("passes an empty tagLabels array when no tag params are present", async () => {
-    const request = new Request("http://localhost/api/notes/search?q=cells");
-
-    await GET(request);
-
-    expect(listNotesMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ tagLabels: [] }),
-    );
-  });
-
   it("returns 401 when signed out", async () => {
     getCurrentUserMock.mockResolvedValueOnce(null as never);
     const request = new Request("http://localhost/api/notes/search");

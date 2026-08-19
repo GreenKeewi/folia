@@ -3,7 +3,7 @@ import { listNotes } from "@/lib/notes/queries";
 
 export const dynamic = "force-dynamic";
 
-/** Backs the gallery's tag chip filters and full-text search box. */
+/** Backs the gallery's full-text search box. */
 export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
@@ -13,11 +13,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const folderId = url.searchParams.get("folderId");
   const search = url.searchParams.get("q") ?? "";
-  const tagLabels = url.searchParams.getAll("tag");
 
   try {
     const supabase = await createServerSupabaseClient();
-    const notes = await listNotes(supabase, { folderId, search, tagLabels });
+    const notes = await listNotes(supabase, { folderId, search });
     return Response.json({ notes });
   } catch (error) {
     console.error("Note search failed", error);
