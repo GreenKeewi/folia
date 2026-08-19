@@ -276,6 +276,29 @@ p {
   animation: folia-pop 0.35s var(--ease-out-expo) both;
 }
 
+@keyframes folia-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.animate-save-toast {
+  animation: folia-toast 2.2s var(--ease-out-expo) both;
+}
+
 @keyframes folia-fade {
   from {
     opacity: 0;
