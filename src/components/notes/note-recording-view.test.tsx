@@ -7,6 +7,7 @@ import type { AudioRecorder, RecorderOptions } from "@/lib/audio/recorder";
 import type { SttHandlers, SttProvider } from "@/lib/stt";
 
 const replace = vi.fn();
+const requestDeleteNote = vi.fn(async (_noteId: string) => {});
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
@@ -17,9 +18,15 @@ vi.mock("@/components/record/blocks", () => ({
   StructuredBlockView: () => null,
 }));
 
+vi.mock("@/lib/notes/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/notes/client")>();
+  return { ...actual, requestDeleteNote: (noteId: string) => requestDeleteNote(noteId) };
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  requestDeleteNote.mockClear();
 });
 
 function matchMediaMock(matches: boolean) {
@@ -141,5 +148,54 @@ describe("NoteRecordingView", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/notes/note-1"), {
       timeout: 3000,
     });
+  });
+
+  it("deletes the draft note on unmount if it was never saved", () => {
+    const h = harness();
+    const { unmount } = render(
+      <NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />,
+    );
+
+    unmount();
+
+    expect(requestDeleteNote).toHaveBeenCalledWith("note-1");
+  });
+
+  it("does not delete the note on unmount once it has been saved", async () => {
+    const user = userEvent.setup();
+    const h = harness();
+    const { unmount } = render(
+      <NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /start recording/i }));
+    h.emitFinal("This is a note about derivatives.");
+    await user.click(screen.getByRole("button", { name: /stop recording/i }));
+
+    await screen.findByText(/saved to your notes/i);
+
+    unmount();
+
+    expect(requestDeleteNote).not.toHaveBeenCalled();
+  });
+
+  it("renders the transcript collapsed by default with a toggle, and keeps the live notes section visible", async () => {
+    const user = userEvent.setup();
+    const h = harness();
+    render(<NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />);
+
+    await user.click(screen.getByRole("button", { name: /start recording/i }));
+    h.emitFinal("This is a note about derivatives.");
+
+    const toggle = await screen.findByRole("button", { name: /show transcript/i });
+    expect(screen.queryByText(/this is a note about derivatives/i)).not.toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(await screen.findByText(/this is a note about derivatives/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /hide transcript/i }),
+    ).toBeInTheDocument();
+
+    expect(screen.queryByText("Summary")).not.toBeInTheDocument();
   });
 });

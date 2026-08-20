@@ -10,6 +10,21 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
+// AppShell now uses useMediaQuery (window.matchMedia) to default the sidebar
+// to collapsed on mobile — jsdom doesn't implement matchMedia at all.
+window.matchMedia =
+  window.matchMedia ??
+  ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }) as unknown as MediaQueryList);
+
 import AppLayout from "./layout";
 
 describe("(app) layout", () => {

@@ -30,28 +30,22 @@ export function RecordingDock({
   const constraintsRef = useRef<HTMLDivElement | null>(null);
   const isRecording = status === "recording";
 
-  const content = (
-    <>
-      {isRecording && <RecordingTimer />}
-      <Waveform levels={levels} active={isRecording} />
-      <RecordButton status={status} onStart={onStart} onStop={onStop} />
-    </>
-  );
-
   if (isMobile) {
     return (
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-canvas via-canvas to-transparent pt-8"
+        className="pointer-events-none fixed inset-x-0 bottom-0 flex justify-center"
         style={{
-          paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 2.5rem)",
+          paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)",
         }}
       >
         <div
           data-testid="recording-dock"
           data-draggable="false"
-          className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-3 px-6"
+          className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-sage-200/60 bg-canvas-raised/95 px-3 py-2 shadow-[0_12px_30px_-10px_rgba(62,83,59,0.4)] backdrop-blur"
         >
-          {content}
+          <RecordButton status={status} onStart={onStart} onStop={onStop} size="compact" />
+          <Waveform levels={levels} active={isRecording} size="compact" />
+          {isRecording && <RecordingTimer />}
         </div>
       </div>
     );
@@ -69,9 +63,11 @@ export function RecordingDock({
         dragConstraints={constraintsRef}
         dragMomentum={false}
         dragElastic={0.08}
-        className="pointer-events-auto absolute bottom-10 left-1/2 flex -translate-x-1/2 cursor-grab flex-col items-center gap-3 rounded-3xl border border-sage-200/60 bg-canvas-raised/90 px-8 py-5 shadow-[0_20px_50px_-16px_rgba(62,83,59,0.35)] backdrop-blur active:cursor-grabbing"
+        className="pointer-events-auto absolute bottom-10 left-1/2 flex -translate-x-1/2 cursor-grab items-center gap-3 rounded-full border border-sage-200/60 bg-canvas-raised/90 px-4 py-2.5 shadow-[0_16px_40px_-14px_rgba(62,83,59,0.35)] backdrop-blur active:cursor-grabbing"
       >
-        {content}
+        <RecordButton status={status} onStart={onStart} onStop={onStop} size="compact" />
+        <Waveform levels={levels} active={isRecording} size="compact" />
+        {isRecording && <RecordingTimer />}
       </motion.div>
     </div>
   );

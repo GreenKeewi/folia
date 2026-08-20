@@ -7,6 +7,7 @@ interface RecordButtonProps {
   status: RecordingStatus;
   onStart: () => void;
   onStop: () => void;
+  size?: "default" | "compact";
 }
 
 const LABELS: Record<RecordingStatus, string> = {
@@ -16,9 +17,15 @@ const LABELS: Record<RecordingStatus, string> = {
   stopping: "Stopping…",
 };
 
-export function RecordButton({ status, onStart, onStop }: RecordButtonProps) {
+export function RecordButton({
+  status,
+  onStart,
+  onStop,
+  size = "default",
+}: RecordButtonProps) {
   const isRecording = status === "recording";
   const isBusy = status === "starting" || status === "stopping";
+  const compact = size === "compact";
 
   return (
     <button
@@ -27,7 +34,9 @@ export function RecordButton({ status, onStart, onStop }: RecordButtonProps) {
       aria-pressed={isRecording}
       disabled={isBusy}
       onClick={isRecording ? onStop : onStart}
-      className="group relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-sage-400 to-sage-600 shadow-[0_10px_30px_-8px_rgba(62,83,59,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] transition duration-200 ease-out hover:shadow-[0_14px_36px_-8px_rgba(62,83,59,0.6),inset_0_1px_0_rgba(255,255,255,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600 active:scale-[0.97] disabled:opacity-70"
+      className={`group relative grid place-items-center rounded-full bg-gradient-to-b from-sage-400 to-sage-600 shadow-[0_10px_30px_-8px_rgba(62,83,59,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] transition duration-200 ease-out hover:shadow-[0_14px_36px_-8px_rgba(62,83,59,0.6),inset_0_1px_0_rgba(255,255,255,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600 active:scale-[0.97] disabled:opacity-70 ${
+        compact ? "h-10 w-10" : "h-14 w-14"
+      }`}
     >
       {isRecording && (
         <>
@@ -50,14 +59,20 @@ export function RecordButton({ status, onStart, onStop }: RecordButtonProps) {
         aria-hidden
         className={
           isRecording
-            ? "h-4 w-4 rounded-md bg-white shadow-sm"
-            : "h-5 w-5 rounded-full bg-white/95 shadow-sm transition-transform duration-200 ease-out group-hover:scale-105"
+            ? compact
+              ? "h-3 w-3 rounded-[3px] bg-white shadow-sm"
+              : "h-4 w-4 rounded-md bg-white shadow-sm"
+            : compact
+              ? "h-3.5 w-3.5 rounded-full bg-white/95 shadow-sm transition-transform duration-200 ease-out group-hover:scale-105"
+              : "h-5 w-5 rounded-full bg-white/95 shadow-sm transition-transform duration-200 ease-out group-hover:scale-105"
         }
       />
       {isBusy && (
         <span
           aria-hidden
-          className="absolute h-6 w-6 animate-spin rounded-full border-2 border-white/40 border-t-white"
+          className={`absolute animate-spin rounded-full border-2 border-white/40 border-t-white ${
+            compact ? "h-[18px] w-[18px]" : "h-6 w-6"
+          }`}
         />
       )}
     </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { StructuredBlockView } from "@/components/record/blocks";
@@ -10,7 +10,10 @@ import {
   useRecordingSession,
   type RecordingSessionOptions,
 } from "@/components/record/use-recording-session";
-import { requestSaveNote as defaultRequestSaveNote } from "@/lib/notes/client";
+import {
+  requestDeleteNote,
+  requestSaveNote as defaultRequestSaveNote,
+} from "@/lib/notes/client";
 import type { NoteDetail } from "@/lib/notes/types";
 import { IconCheck } from "@/components/icons";
 
@@ -57,9 +60,26 @@ export function NoteRecordingView({
   const isRecording = status === "recording";
   const hasContent = Boolean(transcript || partial || blocks.length);
 
+  const [transcriptExpanded, setTranscriptExpanded] = useState(false);
+
   const tailRef = useRef<HTMLDivElement | null>(null);
   const followTail = useRef(true);
   const nearBottom = useRef(true);
+
+  const saveStatusRef = useRef(saveStatus);
+  useEffect(() => {
+    saveStatusRef.current = saveStatus;
+  }, [saveStatus]);
+
+  // Deletes the still-bare draft note if the user navigates away before a
+  // save ever completes. A save in flight is left alone — it may still land.
+  useEffect(() => {
+    return () => {
+      if (saveStatusRef.current === "idle" || saveStatusRef.current === "error") {
+        void requestDeleteNote(note.id);
+      }
+    };
+  }, [note.id]);
 
   useEffect(() => {
     const onWheel = (event: WheelEvent) => {
@@ -171,7 +191,7 @@ export function NoteRecordingView({
               id="summary-heading"
               className="text-[11px] font-medium uppercase tracking-[0.14em] text-sage-700"
             >
-              Summary
+              Live notes
             </h2>
             <p className="mt-2 font-note text-[15px] leading-relaxed text-stone-700">
               {summary}
@@ -205,22 +225,33 @@ export function NoteRecordingView({
 
         {(transcript || partial) && (
           <section aria-labelledby="transcript-heading" className="mt-10">
-            <h2 id="transcript-heading" className="sr-only">
-              Transcript
-            </h2>
-            <p
-              aria-live="polite"
-              className="font-note text-lg leading-[1.85] text-stone-800"
-            >
-              {transcript}
-              {partial && (
-                <span data-testid="partial-transcript" className="text-stone-400">
-                  {transcript ? " " : ""}
-                  {partial}
-                  <span aria-hidden className="folia-caret" />
-                </span>
-              )}
-            </p>
+            <div className="flex items-center justify-between">
+              <h2 id="transcript-heading" className={OVERLINE}>
+                Transcript
+              </h2>
+              <button
+                type="button"
+                onClick={() => setTranscriptExpanded((expanded) => !expanded)}
+                className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400 underline-offset-4 transition-colors duration-200 ease-out hover:text-stone-600 hover:underline"
+              >
+                {transcriptExpanded ? "Hide transcript" : "Show transcript"}
+              </button>
+            </div>
+            {transcriptExpanded && (
+              <p
+                aria-live="polite"
+                className="mt-3 font-note text-lg leading-[1.85] text-stone-800"
+              >
+                {transcript}
+                {partial && (
+                  <span data-testid="partial-transcript" className="text-stone-400">
+                    {transcript ? " " : ""}
+                    {partial}
+                    <span aria-hidden className="folia-caret" />
+                  </span>
+                )}
+              </p>
+            )}
           </section>
         )}
 
