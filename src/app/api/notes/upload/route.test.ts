@@ -1,0 +1,194 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const getCurrentUser = vi.fn();
+const createServerSupabaseClient = vi.fn();
+
+vi.mock("@/lib/supabase/server", () => ({
+  getCurrentUser: () => getCurrentUser(),
+  createServerSupabaseClient: () => createServerSupabaseClient(),
+}));
+
+const createProcessingNote = vi.fn();
+const deleteNote = vi.fn();
+const setNoteAudioPath = vi.fn();
+const listSubjectLabels = vi.fn();
+const markNoteProcessingFailed = vi.fn();
+
+vi.mock("@/lib/notes/queries", () => ({
+  createProcessingNote: (...args: unknown[]) => createProcessingNote(...args),
+  deleteNote: (...args: unknown[]) => deleteNote(...args),
+  setNoteAudioPath: (...args: unknown[]) => setNoteAudioPath(...args),
+  listSubjectLabels: (...args: unknown[]) => listSubjectLabels(...args),
+  markNoteProcessingFailed: (...args: unknown[]) => markNoteProcessingFailed(...args),
+}));
+
+const saveFinalizedNote = vi.fn();
+class SaveNoteError extends Error {}
+vi.mock("@/lib/notes/save", () => ({
+  saveFinalizedNote: (...args: unknown[]) => saveFinalizedNote(...args),
+  SaveNoteError,
+}));
+
+const finalizeNote = vi.fn();
+vi.mock("@/lib/finalize", () => ({
+  finalizeNote: (...args: unknown[]) => finalizeNote(...args),
+}));
+
+vi.mock("@/lib/finalize/llm", () => ({
+  resolveFinalizeOverrides: () => ({}),
+}));
+
+const transcribeAudioFile = vi.fn();
+vi.mock("@/lib/stt/transcribe-file", () => ({
+  transcribeAudioFile: (...args: unknown[]) => transcribeAudioFile(...args),
+}));
+
+// `after` runs its callback immediately in tests so the background job's
+// effects can be asserted without waiting on the real Next.js lifecycle.
+vi.mock("next/server", () => ({
+  after: (callback: () => unknown) => {
+    void callback();
+  },
+}));
+
+import { POST } from "./route";
+
+function uploadRequest(file: File | null) {
+  const form = new FormData();
+  if (file) form.append("file", file);
+  return new Request("http://localhost/api/notes/upload", {
+    method: "POST",
+    body: form,
+  });
+}
+
+function mp3File(name = "lecture.mp3", size = 1024) {
+  return new File([new Uint8Array(size)], name, { type: "audio/mpeg" });
+}
+
+function makeSupabase(overrides: { uploadError?: unknown } = {}) {
+  const upload = vi.fn().mockResolvedValue({ error: overrides.uploadError ?? null });
+  const from = vi.fn(() => ({ upload }));
+  return { storage: { from }, __upload: upload };
+}
+
+describe("POST /api/notes/upload", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns 401 without a session", async () => {
+    getCurrentUser.mockResolvedValue(null);
+
+    const response = await POST(uploadRequest(mp3File()));
+
+    expect(response.status).toBe(401);
+    expect(createProcessingNote).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when no file is attached", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+
+    const response = await POST(uploadRequest(null));
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects an unsupported file type without creating a note", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const badFile = new File([new Uint8Array(10)], "video.mov", { type: "video/quicktime" });
+
+    const response = await POST(uploadRequest(badFile));
+
+    expect(response.status).toBe(415);
+    const body = await response.json();
+    expect(body.error).toMatch(/mp3|m4a|wav|webm|ogg/i);
+    expect(createProcessingNote).not.toHaveBeenCalled();
+  });
+
+  it("rejects a file over the size cap without creating a note", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const hugeFile = mp3File("huge.mp3", 501 * 1024 * 1024);
+
+    const response = await POST(uploadRequest(hugeFile));
+
+    expect(response.status).toBe(413);
+    expect(createProcessingNote).not.toHaveBeenCalled();
+  });
+
+  it("creates a processing note, uploads to storage, and transcribes/finalizes/saves in the background", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const supabase = makeSupabase();
+    createServerSupabaseClient.mockResolvedValue(supabase);
+    createProcessingNote.mockResolvedValue({ id: "note-1" });
+    setNoteAudioPath.mockResolvedValue(undefined);
+    transcribeAudioFile.mockResolvedValue("Hello, this is the transcript.");
+    listSubjectLabels.mockResolvedValue([]);
+    finalizeNote.mockResolvedValue({ title: "Lecture", summary: "s", tags: [], todos: [] });
+    saveFinalizedNote.mockResolvedValue({ noteId: "note-1", warnings: [] });
+    supabase.notesUpdate = vi.fn();
+    (supabase as unknown as { from: unknown }).from = vi.fn(() => ({
+      update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+    }));
+
+    const response = await POST(uploadRequest(mp3File()));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ noteId: "note-1" });
+    expect(createProcessingNote).toHaveBeenCalledWith(supabase, "user-1");
+    expect(supabase.__upload).toHaveBeenCalled();
+    expect(setNoteAudioPath).toHaveBeenCalledWith(supabase, "note-1", expect.stringContaining("user-1/"));
+    expect(transcribeAudioFile).toHaveBeenCalled();
+    expect(finalizeNote).toHaveBeenCalledWith(
+      expect.objectContaining({ transcript: "Hello, this is the transcript." }),
+      {},
+    );
+    expect(saveFinalizedNote).toHaveBeenCalledWith(
+      supabase,
+      expect.objectContaining({ userId: "user-1", noteId: "note-1" }),
+    );
+  });
+
+  it("deletes the note and returns 502 when the storage write fails", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const supabase = makeSupabase({ uploadError: { message: "bucket unreachable" } });
+    createServerSupabaseClient.mockResolvedValue(supabase);
+    createProcessingNote.mockResolvedValue({ id: "note-1" });
+    deleteNote.mockResolvedValue(undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const response = await POST(uploadRequest(mp3File()));
+
+      expect(response.status).toBe(502);
+      expect(deleteNote).toHaveBeenCalledWith(supabase, "note-1");
+      const body = await response.json();
+      expect(JSON.stringify(body)).not.toContain("bucket unreachable");
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("marks the note failed when transcription throws", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const supabase = makeSupabase();
+    createServerSupabaseClient.mockResolvedValue(supabase);
+    createProcessingNote.mockResolvedValue({ id: "note-1" });
+    setNoteAudioPath.mockResolvedValue(undefined);
+    transcribeAudioFile.mockRejectedValue(new Error("Transcription failed with status 500"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const response = await POST(uploadRequest(mp3File()));
+
+      expect(response.status).toBe(200);
+      expect(markNoteProcessingFailed).toHaveBeenCalledWith(
+        supabase,
+        "note-1",
+        expect.stringMatching(/transcribe/i),
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+});

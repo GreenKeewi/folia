@@ -1,0 +1,171 @@
+import { after } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createServerSupabaseClient, getCurrentUser } from "@/lib/supabase/server";
+import {
+  createProcessingNote,
+  deleteNote,
+  listSubjectLabels,
+  markNoteProcessingFailed,
+  setNoteAudioPath,
+} from "@/lib/notes/queries";
+import { saveFinalizedNote, SaveNoteError } from "@/lib/notes/save";
+import { finalizeNote } from "@/lib/finalize";
+import { resolveFinalizeOverrides } from "@/lib/finalize/llm";
+import { transcribeAudioFile } from "@/lib/stt/transcribe-file";
+import { RECORDING_AUDIO_BUCKET } from "@/lib/audio/upload";
+import { validateAudioFile } from "@/lib/audio/upload-file";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Accepts an uploaded audio file, creates its note immediately, and kicks off
+ * transcription + finalization in the background (via `after`) so the
+ * response returns as soon as the file is safely in storage. The client
+ * navigates to the note as soon as this responds; `GET
+ * /api/notes/[noteId]/status` is polled from there to learn when the
+ * background job finishes (or fails).
+ */
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json({ error: "Please sign in to upload audio." }, { status: 401 });
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return Response.json(
+      { error: "We couldn't read that upload. Please try again." },
+      { status: 400 },
+    );
+  }
+
+  const file = form.get("file");
+  if (!(file instanceof Blob)) {
+    return Response.json({ error: "No audio file was attached." }, { status: 400 });
+  }
+
+  const filename = file instanceof File ? file.name : "upload";
+  const validation = validateAudioFile({ type: file.type, name: filename, size: file.size });
+  if (!validation.ok) {
+    const status = validation.error?.includes("too large") ? 413 : 415;
+    return Response.json({ error: validation.error }, { status });
+  }
+
+  const supabase = await createServerSupabaseClient();
+
+  let noteId: string;
+  try {
+    const created = await createProcessingNote(supabase, user.id);
+    noteId = created.id;
+  } catch (error) {
+    console.error("Upload note creation failed", error);
+    return Response.json(
+      { error: "We couldn't start this note. Please try again." },
+      { status: 500 },
+    );
+  }
+
+  const path = `${user.id}/${crypto.randomUUID()}.${validation.extension}`;
+  const { error: storageError } = await supabase.storage
+    .from(RECORDING_AUDIO_BUCKET)
+    .upload(path, file, { contentType: file.type || "application/octet-stream" });
+
+  if (storageError) {
+    console.error("Upload storage write failed", storageError);
+    await deleteNote(supabase, noteId).catch(() => {});
+    return Response.json(
+      { error: "We couldn't upload that file. Please try again." },
+      { status: 502 },
+    );
+  }
+
+  try {
+    await setNoteAudioPath(supabase, noteId, path);
+  } catch (error) {
+    console.error("Upload audio path save failed", error);
+    await deleteNote(supabase, noteId).catch(() => {});
+    return Response.json(
+      { error: "We couldn't upload that file. Please try again." },
+      { status: 500 },
+    );
+  }
+
+  after(() =>
+    processUpload({
+      supabase,
+      userId: user.id,
+      noteId,
+      file,
+      filename: `upload.${validation.extension}`,
+    }),
+  );
+
+  return Response.json({ noteId });
+}
+
+interface ProcessUploadInput {
+  supabase: SupabaseClient;
+  userId: string;
+  noteId: string;
+  file: Blob;
+  filename: string;
+}
+
+/**
+ * Transcribes and finalizes an uploaded file, reusing the exact same
+ * finalize/save pipeline a live recording goes through
+ * (`finalizeNote` + `saveFinalizedNote`) so an uploaded note ends up
+ * structurally identical to a recorded one. Exported so the retry route can
+ * re-run it against the file already sitting in storage.
+ */
+export async function processUpload({
+  supabase,
+  userId,
+  noteId,
+  file,
+  filename,
+}: ProcessUploadInput): Promise<void> {
+  try {
+    const transcript = await transcribeAudioFile(file, filename);
+
+    if (!transcript.trim()) {
+      await markNoteProcessingFailed(
+        supabase,
+        noteId,
+        "We couldn't detect any speech in this file.",
+      );
+      return;
+    }
+
+    const existingSubjects = (await listSubjectLabels(supabase)).map((s) => s.label);
+    const finalizedNote = await finalizeNote(
+      { transcript, blocks: [], todos: [], existingSubjects },
+      resolveFinalizeOverrides(),
+    );
+
+    await saveFinalizedNote(supabase, {
+      userId,
+      transcript,
+      blocks: [],
+      finalizedNote,
+      noteId,
+    });
+
+    const { error } = await supabase
+      .from("notes")
+      .update({ status: "active" })
+      .eq("id", noteId);
+    if (error) throw new Error(error.message);
+  } catch (error) {
+    console.error("Upload processing failed", error);
+    const message =
+      error instanceof SaveNoteError
+        ? error.message
+        : error instanceof Error && /transcri/i.test(error.message)
+          ? "We couldn't transcribe this file. Please try again."
+          : "We couldn't finish processing this upload. Please try again.";
+    await markNoteProcessingFailed(supabase, noteId, message).catch(() => {});
+  }
+}

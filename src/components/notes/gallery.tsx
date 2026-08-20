@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import type { Folder, NoteSummary, SubjectOption } from "@/lib/notes/queries";
 import { requestCreateDraftNote } from "@/lib/notes/client";
 import { FilterBar, type FilterState } from "./filter-bar";
+import { UploadAudioButton } from "./upload-audio-button";
 import {
   IconMic,
   IconSearch,
   IconTrash,
+  IconUpload,
   IconX,
 } from "@/components/icons";
 
@@ -432,15 +434,30 @@ export function NotesGallery({
                   : `${notes.length} note${notes.length === 1 ? "" : "s"}`}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleNewNote}
-              disabled={creatingNote}
-              className="group inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.1),0_6px_16px_-8px_rgba(63,83,59,0.5)] transition-all duration-200 ease-out hover:bg-sage-800 hover:shadow-[0_1px_2px_rgba(28,25,23,0.1),0_8px_20px_-8px_rgba(63,83,59,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98] disabled:opacity-60"
-            >
-              <IconMic className="h-3.5 w-3.5" />
-              New note
-            </button>
+            <div className="flex items-center gap-2">
+              <UploadAudioButton>
+                {({ uploading, onClick }) => (
+                  <button
+                    type="button"
+                    onClick={onClick}
+                    disabled={uploading}
+                    className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-600 transition-colors duration-200 ease-out hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <IconUpload className="h-3.5 w-3.5" />
+                    {uploading ? "Uploading…" : "Upload audio"}
+                  </button>
+                )}
+              </UploadAudioButton>
+              <button
+                type="button"
+                onClick={handleNewNote}
+                disabled={creatingNote}
+                className="group inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.1),0_6px_16px_-8px_rgba(63,83,59,0.5)] transition-all duration-200 ease-out hover:bg-sage-800 hover:shadow-[0_1px_2px_rgba(28,25,23,0.1),0_8px_20px_-8px_rgba(63,83,59,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98] disabled:opacity-60"
+              >
+                <IconMic className="h-3.5 w-3.5" />
+                New note
+              </button>
+            </div>
           </div>
 
           <div

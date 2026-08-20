@@ -88,6 +88,81 @@ export const requestCreateDraftNote: RequestCreateDraftNote = async () => {
   return { noteId: (body as { noteId: string }).noteId };
 };
 
+const UPLOAD_ERROR = "We couldn't upload that file. Please try again.";
+
+export type RequestUploadAudio = (file: File) => Promise<{ noteId: string }>;
+
+/** Browser-side caller for `POST /api/notes/upload`. */
+export const requestUploadAudio: RequestUploadAudio = async (file) => {
+  const form = new FormData();
+  form.append("file", file, file.name);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/notes/upload", { method: "POST", body: form });
+  } catch {
+    throw new Error(
+      "We couldn't reach Folia to upload this file. Check your connection and try again.",
+    );
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : UPLOAD_ERROR;
+    throw new Error(message);
+  }
+
+  if (typeof body !== "object" || body === null || !("noteId" in body)) {
+    throw new Error(UPLOAD_ERROR);
+  }
+
+  return { noteId: (body as { noteId: string }).noteId };
+};
+
+export interface NoteProcessingStatusResponse {
+  status: string;
+  processingError: string | null;
+}
+
+export type RequestNoteStatus = (noteId: string) => Promise<NoteProcessingStatusResponse>;
+
+/** Browser-side caller for `GET /api/notes/[noteId]/status`, used to poll an upload in progress. */
+export const requestNoteStatus: RequestNoteStatus = async (noteId) => {
+  const response = await fetch(`/api/notes/${noteId}/status`);
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : "We couldn't check on this note. Please try again.";
+    throw new Error(message);
+  }
+
+  return body as NoteProcessingStatusResponse;
+};
+
+const RETRY_PROCESSING_ERROR = "We couldn't retry this note. Please try again.";
+
+export type RequestRetryProcessing = (noteId: string) => Promise<void>;
+
+/** Browser-side caller for `POST /api/notes/[noteId]/retry-processing`. */
+export const requestRetryProcessing: RequestRetryProcessing = async (noteId) => {
+  const response = await fetch(`/api/notes/${noteId}/retry-processing`, { method: "POST" });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : RETRY_PROCESSING_ERROR;
+    throw new Error(message);
+  }
+};
+
 const UPDATE_ERROR = "We couldn't save that change. Please try again.";
 
 const DELETE_ERROR = "We couldn't delete that note. Please try again.";
@@ -191,3 +266,32 @@ export const requestUpdateBlock: RequestUpdateBlock = async (
     throw new Error(message);
   }
 };
+
+const LIVE_SUMMARY_ERROR = "Could not refresh the summary.";
+
+/**
+ * Browser-side caller for `POST /api/notes/[noteId]/live-summary` — the
+ * cheap, debounced summary shown while a note is actively recording. Matches
+ * the `Summarize` signature (src/lib/structure/summary.ts) so it can be
+ * passed straight into `createSummaryScheduler` as its `summarize` option.
+ */
+export function createLiveSummarizeClient(noteId: string) {
+  return async (transcript: string): Promise<string> => {
+    let response: Response;
+    try {
+      response = await fetch(`/api/notes/${noteId}/live-summary`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ transcript }),
+      });
+    } catch {
+      throw new Error(LIVE_SUMMARY_ERROR);
+    }
+
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok || typeof body !== "object" || body === null || !("summary" in body)) {
+      throw new Error(LIVE_SUMMARY_ERROR);
+    }
+    return String((body as { summary: string }).summary);
+  };
+}

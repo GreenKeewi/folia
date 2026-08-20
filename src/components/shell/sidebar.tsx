@@ -4,9 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mic01Icon, Settings01Icon, SidebarLeftIcon } from "hugeicons-react";
-import { IconArchive } from "@/components/icons";
+import { IconArchive, IconUpload } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { PrimaryButton } from "./primary-button";
+import { UploadAudioButton } from "@/components/notes/upload-audio-button";
 import { requestCreateDraftNote } from "@/lib/notes/client";
 
 export interface SidebarProps {
@@ -56,6 +57,23 @@ export function Sidebar({
           <Mic01Icon size={16} />
           {!collapsed && "New note"}
         </PrimaryButton>
+
+        <UploadAudioButton>
+          {({ uploading, onClick }) => (
+            <button
+              type="button"
+              aria-label="Upload audio"
+              disabled={uploading}
+              onClick={onClick}
+              className={`inline-flex items-center justify-center gap-2 rounded-full border border-border-default text-sm font-medium text-stone-600 transition-colors duration-200 ease-out hover:border-sage-300 hover:bg-sage-50 hover:text-sage-800 disabled:cursor-not-allowed disabled:opacity-60 ${
+                collapsed ? "mx-auto h-10 w-10 shrink-0 p-0" : "w-full px-5 py-2.5"
+              }`}
+            >
+              <IconUpload className="size-4" />
+              {!collapsed && (uploading ? "Uploading…" : "Upload audio")}
+            </button>
+          )}
+        </UploadAudioButton>
       </div>
 
       <div className="flex flex-col gap-1 border-t border-border-default pt-3">

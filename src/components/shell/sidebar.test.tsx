@@ -8,8 +8,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 const requestCreateDraftNote = vi.fn();
+const requestUploadAudio = vi.fn();
 vi.mock("@/lib/notes/client", () => ({
   requestCreateDraftNote: (...args: unknown[]) => requestCreateDraftNote(...args),
+  requestUploadAudio: (...args: unknown[]) => requestUploadAudio(...args),
 }));
 
 import { Sidebar } from "./sidebar";
@@ -66,6 +68,13 @@ describe("Sidebar", () => {
     );
     await userEvent.click(screen.getByLabelText(/collapse sidebar/i));
     expect(onToggleCollapsed).toHaveBeenCalledOnce();
+  });
+
+  it("shows an Upload audio button beside New Note", () => {
+    render(
+      <Sidebar userEmail="a@b.com" collapsed={false} onToggleCollapsed={() => {}} />,
+    );
+    expect(screen.getByRole("button", { name: /upload audio/i })).toBeInTheDocument();
   });
 
   it("keeps New Note and Settings accessible when collapsed", () => {
