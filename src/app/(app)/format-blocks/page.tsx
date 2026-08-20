@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { AppHeader } from "@/components/app-header";
 import { ChartRender, LatexBlock, MermaidRender } from "@/components/record/blocks";
+import { TodoList } from "./todo-list";
 
 export const dynamic = "force-dynamic";
 
@@ -142,29 +143,7 @@ export default async function FormatBlocksPage() {
 
           <section id="todo" aria-label="To-dos">
             <SectionHeading>To-dos</SectionHeading>
-            <ul className="mt-3 space-y-2">
-              {TODO_ITEMS.map((todo, index) => (
-                <li
-                  key={`${todo.text}-${index}`}
-                  className="flex items-start gap-3 rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
-                >
-                  <input
-                    type="checkbox"
-                    checked={todo.done}
-                    readOnly
-                    aria-label={todo.text}
-                    className="mt-[3px] h-4 w-4 shrink-0 rounded-[5px] border-[1.5px] border-stone-300"
-                  />
-                  <span
-                    className={`font-note text-[15px] leading-snug ${
-                      todo.done ? "text-stone-400 line-through" : "text-stone-800"
-                    }`}
-                  >
-                    {todo.text}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <TodoList items={TODO_ITEMS} />
           </section>
 
           <section id="formula" aria-label="Math">
