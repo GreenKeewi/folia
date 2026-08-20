@@ -150,33 +150,70 @@ describe("NoteRecordingView", () => {
     });
   });
 
-  it("deletes the draft note on unmount if it was never saved", () => {
-    const h = harness();
-    const { unmount } = render(
-      <NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />,
-    );
+  it("deletes the draft note on unmount if it was never saved, after a debounce delay", () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      const { unmount } = render(
+        <NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />,
+      );
 
-    unmount();
+      unmount();
 
-    expect(requestDeleteNote).toHaveBeenCalledWith("note-1");
+      // Not immediate: a Strict Mode remount would cancel it in this window.
+      expect(requestDeleteNote).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(2000);
+
+      expect(requestDeleteNote).toHaveBeenCalledWith("note-1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels the pending delete if the same note remounts within the debounce window (Strict Mode)", () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      const { unmount } = render(
+        <NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />,
+      );
+      unmount();
+
+      // Remount with the same note id before the debounce fires — simulates
+      // React Strict Mode's synchronous mount -> unmount -> remount.
+      render(<NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />);
+
+      vi.advanceTimersByTime(2000);
+
+      expect(requestDeleteNote).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not delete the note on unmount once it has been saved", async () => {
-    const user = userEvent.setup();
-    const h = harness();
-    const { unmount } = render(
-      <NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />,
-    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup();
+      const h = harness();
+      const { unmount } = render(
+        <NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />,
+      );
 
-    await user.click(screen.getByRole("button", { name: /start recording/i }));
-    h.emitFinal("This is a note about derivatives.");
-    await user.click(screen.getByRole("button", { name: /stop recording/i }));
+      await user.click(screen.getByRole("button", { name: /start recording/i }));
+      h.emitFinal("This is a note about derivatives.");
+      await user.click(screen.getByRole("button", { name: /stop recording/i }));
 
-    await screen.findByText(/saved to your notes/i);
+      await screen.findByText(/saved to your notes/i);
 
-    unmount();
+      unmount();
+      vi.advanceTimersByTime(2000);
 
-    expect(requestDeleteNote).not.toHaveBeenCalled();
+      expect(requestDeleteNote).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("renders the transcript collapsed by default with a toggle, and keeps the live notes section visible", async () => {

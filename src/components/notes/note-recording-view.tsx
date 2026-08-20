@@ -23,6 +23,17 @@ const OVERLINE =
 /** How long the "Saved" confirmation stays up before the view returns to the plain note page. */
 const SAVED_REDIRECT_DELAY_MS = 1200;
 
+/**
+ * How long to wait before actually deleting an abandoned draft. React's dev
+ * Strict Mode intentionally mounts, unmounts, then immediately remounts every
+ * component once to surface missing cleanup — an unmount-triggered delete
+ * would otherwise nuke the just-created draft note before the "real" mount
+ * ever gets to use it. Keying the pending timer by note id (module-scoped, so
+ * it survives the remount) lets the second mount cancel it in time.
+ */
+const ABANDON_DELETE_DELAY_MS = 1500;
+const pendingDraftDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+
 export function NoteRecordingView({
   note,
   sessionOptions,
@@ -73,10 +84,22 @@ export function NoteRecordingView({
 
   // Deletes the still-bare draft note if the user navigates away before a
   // save ever completes. A save in flight is left alone — it may still land.
+  // The delete itself is debounced (see ABANDON_DELETE_DELAY_MS) rather than
+  // immediate, so a Strict Mode remount can cancel it before it fires.
   useEffect(() => {
+    const pending = pendingDraftDeletes.get(note.id);
+    if (pending) {
+      clearTimeout(pending);
+      pendingDraftDeletes.delete(note.id);
+    }
+
     return () => {
       if (saveStatusRef.current === "idle" || saveStatusRef.current === "error") {
-        void requestDeleteNote(note.id);
+        const timer = setTimeout(() => {
+          pendingDraftDeletes.delete(note.id);
+          void requestDeleteNote(note.id);
+        }, ABANDON_DELETE_DELAY_MS);
+        pendingDraftDeletes.set(note.id, timer);
       }
     };
   }, [note.id]);
