@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 
 const getSession = vi.fn();
-const createAnonClient = vi.fn(() => ({ auth: { getSession } }));
+const createBrowserSupabaseClient = vi.fn(() => ({ auth: { getSession } }));
 const replace = vi.fn();
 
 vi.mock("@/lib/supabase/client", () => ({
-  createAnonClient: () => createAnonClient(),
+  createBrowserSupabaseClient: () => createBrowserSupabaseClient(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -30,7 +30,7 @@ describe("AuthHashRedirect", () => {
 
     render(<AuthHashRedirect />);
 
-    expect(createAnonClient).not.toHaveBeenCalled();
+    expect(createBrowserSupabaseClient).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
   });
 

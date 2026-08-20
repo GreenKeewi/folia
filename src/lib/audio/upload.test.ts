@@ -6,7 +6,7 @@ const upload = vi.fn();
 const getUser = vi.fn();
 
 vi.mock("@/lib/supabase/client", () => ({
-  createAnonClient: (): SupabaseClient =>
+  createBrowserSupabaseClient: (): SupabaseClient =>
     ({
       auth: { getUser },
       storage: {
