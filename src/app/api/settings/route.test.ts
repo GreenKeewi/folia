@@ -52,12 +52,13 @@ describe("PUT /api/settings", () => {
     const response = await PUT(
       new Request("http://localhost/api/settings", {
         method: "PUT",
-        body: JSON.stringify({ archiveRetentionDays: 7 }),
+        body: JSON.stringify({ archiveRetentionDays: 7, defaultSummaryMode: "short" }),
       }),
     );
     expect(response.status).toBe(200);
     expect(mockUpdateUserSettings).toHaveBeenCalledWith(expect.anything(), "user-1", {
       archiveRetentionDays: 7,
+      defaultSummaryMode: "short",
     });
   });
 
@@ -66,7 +67,10 @@ describe("PUT /api/settings", () => {
     const response = await PUT(
       new Request("http://localhost/api/settings", {
         method: "PUT",
-        body: JSON.stringify({ archiveRetentionDays: "not a number" }),
+        body: JSON.stringify({
+          archiveRetentionDays: "not a number",
+          defaultSummaryMode: "detail",
+        }),
       }),
     );
     expect(response.status).toBe(400);
@@ -77,7 +81,22 @@ describe("PUT /api/settings", () => {
     const response = await PUT(
       new Request("http://localhost/api/settings", {
         method: "PUT",
-        body: JSON.stringify({ archiveRetentionDays: 2147483647 }),
+        body: JSON.stringify({
+          archiveRetentionDays: 2147483647,
+          defaultSummaryMode: "detail",
+        }),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(mockUpdateUserSettings).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid defaultSummaryMode", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "user-1" });
+    const response = await PUT(
+      new Request("http://localhost/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({ archiveRetentionDays: 30, defaultSummaryMode: "essay" }),
       }),
     );
     expect(response.status).toBe(400);
@@ -92,7 +111,7 @@ describe("PUT /api/settings", () => {
     const response = await PUT(
       new Request("http://localhost/api/settings", {
         method: "PUT",
-        body: JSON.stringify({ archiveRetentionDays: 30 }),
+        body: JSON.stringify({ archiveRetentionDays: 30, defaultSummaryMode: "detail" }),
       }),
     );
     expect(response.status).toBe(500);

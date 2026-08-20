@@ -11,11 +11,15 @@ import {
   type RecordingSessionOptions,
 } from "@/components/record/use-recording-session";
 import {
+  createLiveSummarizeClient,
   requestDeleteNote,
   requestSaveNote as defaultRequestSaveNote,
 } from "@/lib/notes/client";
 import type { NoteDetail } from "@/lib/notes/types";
+import type { SummaryMode } from "@/lib/structure/summary";
 import { IconCheck } from "@/components/icons";
+import { NoteTabs, type NoteTab } from "./note-tabs";
+import { SummaryPanel } from "./summary-panel";
 
 const OVERLINE =
   "text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400";
@@ -36,14 +40,17 @@ const pendingDraftDeletes = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function NoteRecordingView({
   note,
+  defaultSummaryMode = "detail",
   sessionOptions,
 }: {
   note: NoteDetail;
+  defaultSummaryMode?: SummaryMode;
   /** Injectable for tests; production callers should leave this unset. */
   sessionOptions?: RecordingSessionOptions;
 }) {
   const router = useRouter();
   const session = useRecordingSession({
+    summarize: createLiveSummarizeClient(note.id),
     ...sessionOptions,
     requestSaveNote: (input) =>
       (sessionOptions?.requestSaveNote ?? defaultRequestSaveNote)({
@@ -66,12 +73,18 @@ export function NoteRecordingView({
     saveStatus,
     saveError,
     saveWarnings,
+    capWarning,
+    autoStoppedReason,
   } = session;
 
   const isRecording = status === "recording";
   const hasContent = Boolean(transcript || partial || blocks.length);
 
   const [transcriptExpanded, setTranscriptExpanded] = useState(false);
+  // Defaults to Transcript while recording; switchable to Summary any time,
+  // during or after. Once a save lands, the tab choice is left as-is rather
+  // than forced back — the user may have deliberately switched to Summary.
+  const [activeTab, setActiveTab] = useState<NoteTab>("transcript");
 
   const tailRef = useRef<HTMLDivElement | null>(null);
   const followTail = useRef(true);
@@ -174,6 +187,26 @@ export function NoteRecordingView({
         </p>
       )}
 
+      {autoStoppedReason ? (
+        <p
+          role="alert"
+          className="mt-6 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900"
+        >
+          {autoStoppedReason}
+        </p>
+      ) : (
+        capWarning &&
+        isRecording && (
+          <p
+            role="status"
+            className="mt-6 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900"
+          >
+            Approaching the 1-hour recording limit — this note will stop
+            automatically at 60 minutes. For now, notes are limited to 1 hour.
+          </p>
+        )
+      )}
+
       <div className="flex-1">
         {!hasContent && status === "idle" && (
           <div className="folia-rise mt-24 sm:mt-28">
@@ -205,91 +238,93 @@ export function NoteRecordingView({
           </div>
         )}
 
-        {summary && !finalizedNote && (
-          <section
-            aria-labelledby="summary-heading"
-            className="folia-rise mt-10 rounded-2xl border border-sage-200/70 bg-sage-50/60 p-5"
-          >
-            <h2
-              id="summary-heading"
-              className="text-[11px] font-medium uppercase tracking-[0.14em] text-sage-700"
-            >
-              Live notes
-            </h2>
-            <p className="mt-2 font-note text-[15px] leading-relaxed text-stone-700">
-              {summary}
-            </p>
-          </section>
-        )}
-
-        {todos.length > 0 && !finalizedNote && (
-          <section aria-labelledby="todos-heading" className="mt-8">
-            <h2 id="todos-heading" className={OVERLINE}>
-              To-dos
-            </h2>
-            <ul className="mt-3 space-y-2">
-              {todos.map((todo) => (
-                <li
-                  key={todo.id}
-                  className="folia-rise flex items-start gap-3 rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
-                >
-                  <span
-                    aria-hidden
-                    className="mt-[5px] grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border-[1.5px] border-sage-400"
-                  />
-                  <span className="font-note text-[15px] leading-snug text-stone-800">
-                    {todo.text}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {(transcript || partial) && (
-          <section aria-labelledby="transcript-heading" className="mt-10">
-            <div className="flex items-center justify-between">
-              <h2 id="transcript-heading" className={OVERLINE}>
-                Transcript
-              </h2>
-              <button
-                type="button"
-                onClick={() => setTranscriptExpanded((expanded) => !expanded)}
-                className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400 underline-offset-4 transition-colors duration-200 ease-out hover:text-stone-600 hover:underline"
-              >
-                {transcriptExpanded ? "Hide transcript" : "Show transcript"}
-              </button>
-            </div>
-            {transcriptExpanded && (
-              <p
-                aria-live="polite"
-                className="mt-3 font-note text-lg leading-[1.85] text-stone-800"
-              >
-                {transcript}
-                {partial && (
-                  <span data-testid="partial-transcript" className="text-stone-400">
-                    {transcript ? " " : ""}
-                    {partial}
-                    <span aria-hidden className="folia-caret" />
-                  </span>
-                )}
-              </p>
-            )}
-          </section>
-        )}
-
-        {blocks.map((block) => (
-          <div key={block.id} className="folia-rise">
-            <StructuredBlockView block={block} />
+        {hasContent && (
+          <div className="mt-8">
+            <NoteTabs active={activeTab} onChange={setActiveTab} />
           </div>
-        ))}
+        )}
 
-        <FinalizedNoteView
-          status={finalizeStatus}
-          note={finalizedNote}
-          error={finalizeError}
-          onRetry={session.retryFinalize}
-        />
+        {activeTab === "summary" && hasContent && (
+          <SummaryPanel
+            noteId={note.id}
+            defaultMode={defaultSummaryMode}
+            isRecording={isRecording}
+            liveSummary={summary}
+          />
+        )}
+
+        {activeTab === "transcript" && (
+          <>
+            {todos.length > 0 && !finalizedNote && (
+              <section aria-labelledby="todos-heading" className="mt-8">
+                <h2 id="todos-heading" className={OVERLINE}>
+                  To-dos
+                </h2>
+                <ul className="mt-3 space-y-2">
+                  {todos.map((todo) => (
+                    <li
+                      key={todo.id}
+                      className="folia-rise flex items-start gap-3 rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
+                    >
+                      <span
+                        aria-hidden
+                        className="mt-[5px] grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border-[1.5px] border-sage-400"
+                      />
+                      <span className="font-note text-[15px] leading-snug text-stone-800">
+                        {todo.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {(transcript || partial) && (
+              <section aria-labelledby="transcript-heading" className="mt-10">
+                <div className="flex items-center justify-between">
+                  <h2 id="transcript-heading" className={OVERLINE}>
+                    Transcript
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setTranscriptExpanded((expanded) => !expanded)}
+                    className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400 underline-offset-4 transition-colors duration-200 ease-out hover:text-stone-600 hover:underline"
+                  >
+                    {transcriptExpanded ? "Hide transcript" : "Show transcript"}
+                  </button>
+                </div>
+                {transcriptExpanded && (
+                  <p
+                    aria-live="polite"
+                    className="mt-3 font-note text-lg leading-[1.85] text-stone-800"
+                  >
+                    {transcript}
+                    {partial && (
+                      <span data-testid="partial-transcript" className="text-stone-400">
+                        {transcript ? " " : ""}
+                        {partial}
+                        <span aria-hidden className="folia-caret" />
+                      </span>
+                    )}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {blocks.map((block) => (
+              <div key={block.id} className="folia-rise">
+                <StructuredBlockView block={block} />
+              </div>
+            ))}
+
+            <FinalizedNoteView
+              status={finalizeStatus}
+              note={finalizedNote}
+              error={finalizeError}
+              onRetry={session.retryFinalize}
+            />
+          </>
+        )}
 
         <div ref={tailRef} aria-hidden className="h-px" />
 

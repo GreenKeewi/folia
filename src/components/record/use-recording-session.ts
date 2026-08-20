@@ -79,6 +79,10 @@ export interface RecordingSession {
   savedNoteId: string | null;
   saveError: string | null;
   saveWarnings: string[];
+  /** True from the 55-minute mark until recording stops — a temporary 1-hour-per-note limit. */
+  capWarning: boolean;
+  /** Set when the 60-minute cap auto-stopped the recording; cleared on the next start(). */
+  autoStoppedReason: string | null;
   start: () => Promise<void>;
   stop: () => Promise<void>;
   /** Re-runs the finalization pass after a failure. */
@@ -88,6 +92,11 @@ export interface RecordingSession {
 }
 
 const LEVEL_POLL_MS = 80;
+
+/** Recordings are a temporary, deliberate limit for now — see CAP_CHECK_MS effect below. */
+const RECORDING_CAP_MS = 60 * 60 * 1000;
+const RECORDING_WARNING_MS = 55 * 60 * 1000;
+const CAP_CHECK_MS = 1000;
 
 export function useRecordingSession(
   options: RecordingSessionOptions = {},
@@ -110,6 +119,8 @@ export function useRecordingSession(
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
+  const [capWarning, setCapWarning] = useState(false);
+  const [autoStoppedReason, setAutoStoppedReason] = useState<string | null>(null);
 
   const recorderRef = useRef<AudioRecorder | null>(null);
   const sessionRef = useRef<SttSession | null>(null);
@@ -263,6 +274,8 @@ export function useRecordingSession(
     setSavedNoteId(null);
     setSaveError(null);
     setSaveWarnings([]);
+    setCapWarning(false);
+    setAutoStoppedReason(null);
     startedAtRef.current = Date.now();
     audioChunksRef.current = [];
     audioUploadRef.current = null;
@@ -349,6 +362,7 @@ export function useRecordingSession(
 
     setPartial("");
     setStatus("idle");
+    setCapWarning(false);
 
     // The recording is finalized then persisted (notes / note_blocks / tags)
     // via runFinalization -> runSave; see use-recording-session's runSave.
@@ -386,6 +400,34 @@ export function useRecordingSession(
     return () => clearInterval(interval);
   }, [status]);
 
+  // 1-hour recording cap (live recording only, not uploads): a warning at
+  // 55 minutes, an automatic stop at 60. This is a deliberate, temporary
+  // limit, so the auto-stop message says so plainly rather than reading as
+  // a bug.
+  useEffect(() => {
+    if (status !== "recording") return;
+
+    const interval = setInterval(() => {
+      const startedAt = startedAtRef.current;
+      if (startedAt === null) return;
+      const elapsed = Date.now() - startedAt;
+
+      if (elapsed >= RECORDING_CAP_MS) {
+        setAutoStoppedReason(
+          "Recording stopped automatically — notes are currently limited to 1 hour.",
+        );
+        void stop();
+        return;
+      }
+
+      if (elapsed >= RECORDING_WARNING_MS) {
+        setCapWarning(true);
+      }
+    }, CAP_CHECK_MS);
+
+    return () => clearInterval(interval);
+  }, [status, stop]);
+
   return {
     status,
     transcript,
@@ -403,6 +445,8 @@ export function useRecordingSession(
     savedNoteId,
     saveError,
     saveWarnings,
+    capWarning,
+    autoStoppedReason,
     start,
     stop,
     retryFinalize,

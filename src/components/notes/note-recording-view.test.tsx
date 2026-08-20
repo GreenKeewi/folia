@@ -77,12 +77,14 @@ function harness() {
   });
 
   const requestSaveNote = vi.fn(async () => ({ noteId: "note-1", warnings: [] }));
+  const summarize = vi.fn(async () => "");
 
   return {
     sessionOptions: {
       providers: [provider],
       startRecorder,
       requestSaveNote,
+      summarize,
       requestFinalization: vi.fn(async () => ({
         title: "A note",
         summary: "Summary",
@@ -216,7 +218,7 @@ describe("NoteRecordingView", () => {
     }
   });
 
-  it("renders the transcript collapsed by default with a toggle, and keeps the live notes section visible", async () => {
+  it("renders the transcript collapsed by default with a toggle, and defaults to the Transcript tab while recording", async () => {
     const user = userEvent.setup();
     const h = harness();
     render(<NoteRecordingView note={NOTE} sessionOptions={h.sessionOptions} />);
@@ -233,6 +235,15 @@ describe("NoteRecordingView", () => {
       screen.getByRole("button", { name: /hide transcript/i }),
     ).toBeInTheDocument();
 
-    expect(screen.queryByText("Summary")).not.toBeInTheDocument();
+    // Transcript is the default tab while recording; Summary is present but not active.
+    expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const summaryTab = screen.getByRole("tab", { name: "Summary" });
+    expect(summaryTab).toHaveAttribute("aria-selected", "false");
+
+    await user.click(summaryTab);
+    expect(await screen.findByText(/live notes/i)).toBeInTheDocument();
   });
 });

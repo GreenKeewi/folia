@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { NoteBlock, NoteDetail } from "@/lib/notes/types";
+import type { SummaryMode } from "@/lib/structure/summary";
 import { AudioPlayer } from "./audio-player";
+import { NoteTabs, type NoteTab } from "./note-tabs";
+import { SummaryPanel } from "./summary-panel";
 import {
   ChartRender,
   LatexRender,
@@ -18,6 +21,7 @@ import { CheckCircle2 } from "lucide-react";
 
 export interface NoteEditorProps {
   note: NoteDetail;
+  defaultSummaryMode?: SummaryMode;
   onUpdateTitle?: (title: string) => Promise<void>;
   onUpdateBlock?: (blockId: string, content: Record<string, unknown>) => Promise<void>;
   /** Deletes the note server-side; resolves once the note is gone. */
@@ -41,6 +45,7 @@ const DELETE_ARM_TIMEOUT_MS = 4000;
 
 export function NoteEditor({
   note,
+  defaultSummaryMode = "detail",
   onUpdateTitle,
   onUpdateBlock,
   onDeleteNote,
@@ -48,6 +53,7 @@ export function NoteEditor({
 }: NoteEditorProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<NoteTab>("transcript");
   const [title, setTitle] = useState(note.title ?? "Untitled note");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(title);
@@ -216,22 +222,44 @@ export function NoteEditor({
           <AudioPlayer ref={audioRef} audioUrl={note.audioUrl} />
         </div>
 
-        <div className="mt-10 space-y-8">
-          {note.blocks.map((block) => (
-            <EditableBlock
-              key={block.id}
-              block={block}
-              onSeek={seekTo}
-              onSave={
-                onUpdateBlock
-                  ? async (content) => {
-                      await onUpdateBlock(block.id, content);
-                      showSavedToast();
+        <div className="mt-8">
+          <NoteTabs active={activeTab} onChange={setActiveTab} />
+
+          {activeTab === "transcript" && (
+            <div
+              id="transcript-panel"
+              role="tabpanel"
+              aria-labelledby="transcript-tab"
+              className="mt-6 space-y-8"
+            >
+              {note.blocks
+                .filter((block) => block.type !== "summary")
+                .map((block) => (
+                  <EditableBlock
+                    key={block.id}
+                    block={block}
+                    onSeek={seekTo}
+                    onSave={
+                      onUpdateBlock
+                        ? async (content) => {
+                            await onUpdateBlock(block.id, content);
+                            showSavedToast();
+                          }
+                        : undefined
                     }
-                  : undefined
-              }
+                  />
+                ))}
+            </div>
+          )}
+
+          {activeTab === "summary" && (
+            <SummaryPanel
+              noteId={note.id}
+              defaultMode={defaultSummaryMode}
+              isRecording={false}
+              liveSummary=""
             />
-          ))}
+          )}
         </div>
         </div>
       </div>
