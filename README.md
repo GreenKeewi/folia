@@ -144,8 +144,8 @@ from source (not copied from a template):
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Required | Supabase anon/public key for the browser client | Supabase dashboard → Project Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required (server) | Server-side Supabase client used for privileged writes that bypass RLS, e.g. inserting into `waitlist` (`src/lib/supabase/server.ts`) | Supabase dashboard → Project Settings → API. **Never expose to the client.** |
 | `NEXT_PUBLIC_SITE_URL` | Required in production; defaults to `http://localhost:3000` in dev | The trusted origin used to build magic-link redirect URLs and SEO metadata (`src/lib/auth/routes.ts`) — deliberately not derived from the request's `Host` header, to prevent host-header injection into emailed links | Your deployed domain, e.g. `https://folia.app` |
-| `RESEND_API_KEY` | Optional — only needed if sending transactional email through Resend (`src/lib/resend.ts`) | Resend API key for waitlist/invite emails | [resend.com](https://resend.com) dashboard |
-| `RESEND_FROM_EMAIL` | Optional, paired with `RESEND_API_KEY` | The verified "from" address for outgoing email | Resend dashboard → Domains, after verifying a sending domain |
+| `RESEND_API_KEY` | Optional — no fallback; if unset the waitlist confirmation email is silently skipped (logged, doesn't fail the request) (`src/lib/resend.ts`) | Resend API key for the waitlist confirmation email only — auth magic-link/invite emails always go through Supabase's own mailer, not Resend | [resend.com](https://resend.com) dashboard |
+| `RESEND_FROM_EMAIL` | Optional, paired with `RESEND_API_KEY` | The verified "from" address for the waitlist confirmation email | Resend dashboard → Domains, after verifying a sending domain |
 | `SPEECHMATICS_API_KEY` | Optional, has safe dev fallback (STT chain falls through to Groq / fails gracefully) | Real-time speech-to-text, first in the STT fallback chain (`src/app/api/stt/speechmatics-token/route.ts`) | [speechmatics.com](https://www.speechmatics.com) account → API keys |
 | `SPEECHMATICS_RT_URL` | Optional — defaults to Speechmatics' standard real-time endpoint | Overrides the Speechmatics real-time WebSocket URL, useful for regional endpoints or testing against a mock | Speechmatics docs, if you need a non-default region |
 | `GROQ_API_KEY` | Optional, has safe dev fallback | Groq free-tier speech-to-text, second in the STT fallback chain (`src/app/api/stt/transcribe/route.ts`) | [console.groq.com](https://console.groq.com) → API Keys |
@@ -153,9 +153,12 @@ from source (not copied from a template):
 
 Without any STT keys configured, the app still runs and the fallback chain
 still exercises its logic in tests — you just won't get real transcription
-in the browser. Without `RESEND_API_KEY`, Supabase's own SMTP (if
-configured in the Supabase dashboard) or its default email sending is used
-instead for magic links.
+in the browser. Without `RESEND_API_KEY`, the waitlist confirmation email
+simply doesn't send — there's no fallback. Auth magic-link/invite emails are
+unaffected either way, since they always go through Supabase's own built-in
+mailer (or a custom SMTP provider, if one is configured in the Supabase
+dashboard under Project Settings → Auth → SMTP Settings), independent of
+Resend.
 
 ## Supabase setup
 

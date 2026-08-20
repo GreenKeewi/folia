@@ -51,9 +51,6 @@ export const metadata: Metadata = {
       follow: true,
     },
   },
-  icons: {
-    icon: "/favicon.ico",
-  },
   openGraph: {
     type: "website",
     url: SITE_URL,

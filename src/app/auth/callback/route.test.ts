@@ -57,6 +57,33 @@ describe("GET /auth/callback", () => {
     });
   });
 
+  it("redirects to sign-up with the expired message when Supabase rejects the link before this route runs", async () => {
+    const response = await GET(
+      callbackRequest(
+        "?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
+      ),
+    );
+
+    expect(exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(verifyOtp).not.toHaveBeenCalled();
+
+    const location = new URL(response.headers.get("location")!);
+    expect(location.pathname).toBe("/sign-up");
+    expect(location.searchParams.get("error")).toMatch(/expired/i);
+  });
+
+  it("surfaces Supabase's error description for non-expiry pre-route rejections", async () => {
+    const response = await GET(
+      callbackRequest(
+        "?error=access_denied&error_code=otp_disabled&error_description=Signups+not+allowed",
+      ),
+    );
+
+    const location = new URL(response.headers.get("location")!);
+    expect(location.pathname).toBe("/sign-up");
+    expect(location.searchParams.get("error")).toBe("Signups not allowed");
+  });
+
   it("redirects to sign-up with an error when the code is missing", async () => {
     const response = await GET(callbackRequest(""));
 

@@ -149,6 +149,30 @@ describe("POST /api/auth/request-signin", () => {
     expect(signInWithOtp).not.toHaveBeenCalled();
   });
 
+  it("returns 500 instead of crashing when the redirect URL cannot be resolved", async () => {
+    const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    const originalNodeEnv = process.env.NODE_ENV;
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    vi.stubEnv("NODE_ENV", "production");
+
+    try {
+      const response = await POST(postRequest({ email: "nadia@example.com" }));
+
+      expect(response.status).toBe(500);
+      await expect(response.json()).resolves.toEqual({
+        error: "Something went wrong. Please try again.",
+      });
+      expect(signInWithOtp).not.toHaveBeenCalled();
+    } finally {
+      if (originalSiteUrl === undefined) {
+        delete process.env.NEXT_PUBLIC_SITE_URL;
+      } else {
+        process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+      }
+      vi.stubEnv("NODE_ENV", originalNodeEnv ?? "test");
+    }
+  });
+
   it("surfaces a Supabase Auth failure as a 502", async () => {
     signInWithOtp.mockResolvedValue({
       error: { message: "rate limit exceeded" },
