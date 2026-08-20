@@ -2,6 +2,7 @@
 
 import type { NoteDetail } from "@/lib/notes/types";
 import {
+  requestArchiveNote,
   requestDeleteNote,
   requestUpdateBlock,
   requestUpdateTitle,
@@ -28,6 +29,7 @@ export function NoteEditorPage({
         requestUpdateBlock(note.id, blockId, content)
       }
       onDeleteNote={(noteId) => requestDeleteNote(noteId)}
+      onArchiveNote={(noteId) => requestArchiveNote(noteId)}
     />
   );
 }

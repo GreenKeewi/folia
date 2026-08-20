@@ -128,6 +128,43 @@ export const requestDeleteNote: RequestDeleteNote = async (noteId) => {
   }
 };
 
+const ARCHIVE_ERROR = "We couldn't archive that note. Please try again.";
+const RESTORE_ERROR = "We couldn't restore that note. Please try again.";
+
+export type RequestArchiveNote = (noteId: string) => Promise<void>;
+
+/** Browser-side caller for `POST /api/notes/[noteId]/archive`. */
+export const requestArchiveNote: RequestArchiveNote = async (noteId) => {
+  const response = await fetch(`/api/notes/${noteId}/archive`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : ARCHIVE_ERROR;
+    throw new Error(message);
+  }
+};
+
+export type RequestUnarchiveNote = (noteId: string) => Promise<void>;
+
+/** Browser-side caller for `DELETE /api/notes/[noteId]/archive` (restore). */
+export const requestUnarchiveNote: RequestUnarchiveNote = async (noteId) => {
+  const response = await fetch(`/api/notes/${noteId}/archive`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : RESTORE_ERROR;
+    throw new Error(message);
+  }
+};
+
 export type RequestUpdateBlock = (
   noteId: string,
   blockId: string,

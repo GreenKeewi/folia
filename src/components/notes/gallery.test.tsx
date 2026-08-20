@@ -23,6 +23,7 @@ const NOTE: NoteSummary = {
   createdAt: "2026-08-10T12:00:00.000Z",
   durationSeconds: 300,
   folderId: null,
+  archivedAt: null,
   snippet: "A derivative is the instantaneous rate of change.",
 };
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mic01Icon, Settings01Icon, SidebarLeftIcon } from "hugeicons-react";
+import { IconArchive } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { PrimaryButton } from "./primary-button";
 import { requestCreateDraftNote } from "@/lib/notes/client";
@@ -69,6 +70,14 @@ export function Sidebar({
           <SidebarLeftIcon size={16} />
           {!collapsed && <span className="text-sm">Collapse</span>}
         </button>
+        <Link
+          href="/archive"
+          aria-label="Archive"
+          className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-stone-600 transition-colors duration-200 ease-out hover:bg-sage-50 hover:text-sage-800"
+        >
+          <IconArchive className="size-4" />
+          {!collapsed && "Archive"}
+        </Link>
         <Link
           href="/settings"
           aria-label="Settings"

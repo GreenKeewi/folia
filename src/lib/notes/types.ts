@@ -94,6 +94,7 @@ export interface NoteSummary {
   createdAt: string;
   durationSeconds: number | null;
   folderId: string | null;
+  archivedAt: string | null;
 }
 
 export interface NoteDetail {

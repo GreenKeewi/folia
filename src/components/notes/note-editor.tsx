@@ -12,7 +12,7 @@ import {
   renderKatex,
 } from "@/components/record/blocks";
 import { AppHeader } from "@/components/app-header";
-import { IconArrowLeft, IconPlay, IconTrash, IconX } from "@/components/icons";
+import { IconArchive, IconArrowLeft, IconPlay, IconTrash, IconX } from "@/components/icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CheckCircle2 } from "lucide-react";
 
@@ -22,6 +22,8 @@ export interface NoteEditorProps {
   onUpdateBlock?: (blockId: string, content: Record<string, unknown>) => Promise<void>;
   /** Deletes the note server-side; resolves once the note is gone. */
   onDeleteNote?: (noteId: string) => Promise<void>;
+  /** Archives the note server-side; resolves once the note is archived. */
+  onArchiveNote?: (noteId: string) => Promise<void>;
 }
 
 const LABELS: Record<NoteBlock["type"], string> = {
@@ -42,6 +44,7 @@ export function NoteEditor({
   onUpdateTitle,
   onUpdateBlock,
   onDeleteNote,
+  onArchiveNote,
 }: NoteEditorProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const router = useRouter();
@@ -52,6 +55,8 @@ export function NoteEditor({
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState(false);
   const { message: savedToast, token: savedToastToken, show: showSavedToast } = useSaveToast();
 
   useEffect(() => {
@@ -74,6 +79,23 @@ export function NoteEditor({
       setDeleteError(true);
     } finally {
       setDeleting(false);
+    }
+  };
+
+  // Archiving is reversible (unlike delete), so no confirm step: one click
+  // archives and returns to the gallery, where the note simply disappears
+  // from the active list.
+  const confirmArchive = async () => {
+    if (!onArchiveNote) return;
+    setArchiving(true);
+    setArchiveError(false);
+    try {
+      await onArchiveNote(note.id);
+      router.push("/notes");
+    } catch {
+      setArchiveError(true);
+    } finally {
+      setArchiving(false);
     }
   };
 
@@ -161,6 +183,22 @@ export function NoteEditor({
             {formatDate(note.createdAt)}
             {note.durationSeconds ? ` · ${formatDuration(note.durationSeconds)}` : ""}
           </p>
+          {onArchiveNote && (
+            <button
+              type="button"
+              onClick={confirmArchive}
+              disabled={archiving}
+              className="inline-flex items-center gap-1 rounded-full text-xs text-stone-400 transition-colors duration-200 ease-out hover:bg-sage-50 hover:text-sage-700 disabled:opacity-60"
+            >
+              <IconArchive className="h-3.5 w-3.5" />
+              {archiving ? "Archiving…" : "Archive"}
+            </button>
+          )}
+          {archiveError && (
+            <p role="alert" className="text-xs text-red-700">
+              Couldn&rsquo;t archive this note. Try again.
+            </p>
+          )}
           {onDeleteNote && (
             <NoteDeleteControl
               title={note.title}

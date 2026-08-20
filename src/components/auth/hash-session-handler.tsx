@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { createAnonClient } from "@/lib/supabase/client";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { POST_LOGIN_PATH } from "@/lib/auth/routes";
 
 /**
@@ -21,7 +21,7 @@ export function HashSessionHandler() {
     const refresh_token = params.get("refresh_token");
     if (!access_token || !refresh_token) return;
 
-    const supabase = createAnonClient();
+    const supabase = createBrowserSupabaseClient();
     supabase.auth.setSession({ access_token, refresh_token }).then(({ error }) => {
       if (error) {
         console.error("Failed to establish session from magic link", error);

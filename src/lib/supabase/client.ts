@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * sessions. A plain supabase-js client persists to localStorage instead,
  * which the server can never see.
  */
-export function createAnonClient(): SupabaseClient {
+export function createBrowserSupabaseClient(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 

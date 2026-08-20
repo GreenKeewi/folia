@@ -23,6 +23,8 @@ const BLOCK_COLUMNS = "id, type, content, order, timestamp_start, timestamp_end"
 
 export type DurationBucket = "short" | "medium" | "long";
 
+export type NoteStatus = "active" | "archived" | "all";
+
 export interface ListNotesOptions {
   folderId?: string | null;
   search?: string | null;
@@ -30,6 +32,8 @@ export interface ListNotesOptions {
   durationBucket?: DurationBucket | null;
   recentlyEdited?: boolean | null;
   unreadOnly?: boolean | null;
+  /** Defaults to "active" — archived notes are hidden from the main gallery unless asked for. */
+  status?: NoteStatus | null;
 }
 
 const RECENTLY_EDITED_WINDOW_DAYS = 7;
@@ -46,7 +50,15 @@ const RECENTLY_EDITED_WINDOW_DAYS = 7;
  */
 export async function listNotes(
   supabase: SupabaseClient,
-  { folderId, search, subjectId, durationBucket, recentlyEdited, unreadOnly }: ListNotesOptions = {},
+  {
+    folderId,
+    search,
+    subjectId,
+    durationBucket,
+    recentlyEdited,
+    unreadOnly,
+    status = "active",
+  }: ListNotesOptions = {},
 ): Promise<NoteSummary[]> {
   const term = toTsQuery(search ?? "");
 
@@ -63,12 +75,14 @@ export async function listNotes(
 
   let query = supabase
     .from("notes")
-    .select("id, title, created_at, duration_seconds, folder_id")
+    .select("id, title, created_at, duration_seconds, folder_id, archived_at")
     .order("created_at", { ascending: false });
 
   if (folderId) query = query.eq("folder_id", folderId);
   if (matchingIds) query = query.in("id", matchingIds);
   if (subjectId) query = query.eq("subject_id", subjectId);
+  if (status === "active") query = query.is("archived_at", null);
+  if (status === "archived") query = query.not("archived_at", "is", null);
   if (recentlyEdited) {
     const since = new Date();
     since.setDate(since.getDate() - RECENTLY_EDITED_WINDOW_DAYS);
@@ -96,6 +110,7 @@ export async function listNotes(
     createdAt: row.created_at,
     durationSeconds: row.duration_seconds,
     folderId: row.folder_id,
+    archivedAt: row.archived_at,
   }));
 }
 
@@ -407,12 +422,70 @@ export async function deleteNote(
   }
 }
 
+/**
+ * Archives a note and stamps its hard-delete deadline in the same write.
+ * The deadline is computed from the retention setting at this instant —
+ * changing the setting later never reschedules already-archived notes.
+ * `retentionDays` of 0 (or less) means "never auto-delete" (null deadline).
+ */
+export async function archiveNote(
+  supabase: SupabaseClient,
+  noteId: string,
+  retentionDays: number,
+): Promise<void> {
+  const archivedAt = new Date();
+  const scheduledDeleteAt =
+    retentionDays > 0
+      ? new Date(archivedAt.getTime() + retentionDays * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+
+  const { error } = await supabase
+    .from("notes")
+    .update({
+      archived_at: archivedAt.toISOString(),
+      scheduled_delete_at: scheduledDeleteAt,
+    })
+    .eq("id", noteId);
+
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Restores an archived note. The hard-delete deadline is cleared in the same
+ * write — a lingering `scheduled_delete_at` on an active note would let the
+ * sweep silently delete it weeks later.
+ */
+export async function unarchiveNote(
+  supabase: SupabaseClient,
+  noteId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("notes")
+    .update({ archived_at: null, scheduled_delete_at: null })
+    .eq("id", noteId);
+
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Permanently deletes an archived note right away, bypassing the retention
+ * window. Shares `deleteNote`'s storage cleanup so a manual "delete forever"
+ * from the archive view doesn't orphan the recording either.
+ */
+export async function deleteNoteNow(
+  supabase: SupabaseClient,
+  noteId: string,
+): Promise<void> {
+  await deleteNote(supabase, noteId);
+}
+
 interface RawNoteSummary {
   id: string;
   title: string | null;
   created_at: string;
   duration_seconds: number | null;
   folder_id: string | null;
+  archived_at: string | null;
 }
 
 interface RawNoteDetail {
