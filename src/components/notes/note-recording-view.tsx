@@ -1,22 +1,42 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
-import { StructuredBlockView } from "./blocks";
-import { FinalizedNoteView } from "./finalized-note";
-import { RecordButton, RecordingTimer } from "./record-button";
+import { StructuredBlockView } from "@/components/record/blocks";
+import { FinalizedNoteView } from "@/components/record/finalized-note";
+import { RecordingDock } from "@/components/record/recording-dock";
 import {
   useRecordingSession,
   type RecordingSessionOptions,
-} from "./use-recording-session";
-import { Waveform } from "./waveform";
-import { IconArrowRight, IconCheck } from "@/components/icons";
+} from "@/components/record/use-recording-session";
+import { requestSaveNote as defaultRequestSaveNote } from "@/lib/notes/client";
+import type { NoteDetail } from "@/lib/notes/types";
+import { IconCheck } from "@/components/icons";
 
 const OVERLINE =
   "text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400";
 
-export function RecordScreen(options: RecordingSessionOptions = {}) {
-  const session = useRecordingSession(options);
+/** How long the "Saved" confirmation stays up before the view returns to the plain note page. */
+const SAVED_REDIRECT_DELAY_MS = 1200;
+
+export function NoteRecordingView({
+  note,
+  sessionOptions,
+}: {
+  note: NoteDetail;
+  /** Injectable for tests; production callers should leave this unset. */
+  sessionOptions?: RecordingSessionOptions;
+}) {
+  const router = useRouter();
+  const session = useRecordingSession({
+    ...sessionOptions,
+    requestSaveNote: (input) =>
+      (sessionOptions?.requestSaveNote ?? defaultRequestSaveNote)({
+        ...input,
+        noteId: note.id,
+      }),
+  });
   const {
     status,
     transcript,
@@ -30,7 +50,6 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
     finalizedNote,
     finalizeError,
     saveStatus,
-    savedNoteId,
     saveError,
     saveWarnings,
   } = session;
@@ -38,17 +57,6 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
   const isRecording = status === "recording";
   const hasContent = Boolean(transcript || partial || blocks.length);
 
-  /*
-   * Keep the newest line on screen while talking: as the transcript grows it
-   * pushes content below the fold, and the phrase being spoken right now is
-   * the one the speaker wants to see. Follows the tail unless the user wheels
-   * or drags away from the bottom to re-read — their scroll position wins
-   * over ours, and returning to the bottom resumes following.
-   *
-   * Intent is read from wheel/touch events rather than scroll events: our own
-   * smooth scrolls also fire scroll events, which would trip a naive
-   * "not at bottom → stop following" check mid-animation.
-   */
   const tailRef = useRef<HTMLDivElement | null>(null);
   const followTail = useRef(true);
   const nearBottom = useRef(true);
@@ -56,9 +64,9 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
   useEffect(() => {
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY < 0) {
-        followTail.current = false; // scrolling up to re-read
+        followTail.current = false;
       } else if (nearBottom.current) {
-        followTail.current = true; // wheeled back down to the tail
+        followTail.current = true;
       }
     };
     let lastTouchY: number | null = null;
@@ -68,7 +76,7 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
     const onTouchMove = (event: TouchEvent) => {
       const y = event.touches[0]?.clientY;
       if (lastTouchY !== null && y !== undefined) {
-        if (y > lastTouchY) followTail.current = false; // finger down = reading up
+        if (y > lastTouchY) followTail.current = false;
         lastTouchY = y;
       }
     };
@@ -100,6 +108,16 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
     node.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [transcript, partial, blocks.length, todos.length, summary]);
 
+  // Once the note is saved back to itself, hand off to the normal (non-recording)
+  // note page so the URL and UI reflect a finished note, not a live session.
+  useEffect(() => {
+    if (saveStatus !== "done") return;
+    const timer = setTimeout(() => {
+      router.replace(`/notes/${note.id}`);
+    }, SAVED_REDIRECT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [saveStatus, note.id, router]);
+
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col px-6 pb-40 pt-10 sm:pt-16">
       <AppHeader />
@@ -125,15 +143,7 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
                   key={i}
                   className="w-[3px] rounded-full bg-sage-400/60"
                   style={{
-                    // toFixed keeps the string byte-identical server/client:
-                    // V8's sin() can differ in the last ULP between Node and
-                    // Chrome, and React flags any style string mismatch.
                     height: `${(18 + 70 * Math.abs(Math.sin(i * 0.55))).toFixed(2)}%`,
-                    /*
-                     * Longhands, not the `animation` shorthand: a var() inside
-                     * an inline shorthand fails to serialize at hydration and
-                     * React flags the tree as mismatched.
-                     */
                     animationName: "folia-breathe",
                     animationDuration: "1.3s",
                     animationTimingFunction: "var(--ease-in-out-strong)",
@@ -198,8 +208,6 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
             <h2 id="transcript-heading" className="sr-only">
               Transcript
             </h2>
-            {/* polite live region: the interim phrase is what a screen reader
-                user wants spoken back as it settles, without interrupting. */}
             <p
               aria-live="polite"
               className="font-note text-lg leading-[1.85] text-stone-800"
@@ -229,8 +237,6 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
           onRetry={session.retryFinalize}
         />
 
-        {/* Auto-scroll target: sits after the newest content so the live
-            phrase stays in view. */}
         <div ref={tailRef} aria-hidden className="h-px" />
 
         {finalizeStatus === "done" && (
@@ -240,20 +246,13 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
                 Saving to your notes…
               </p>
             )}
-            {saveStatus === "done" && savedNoteId && (
+            {saveStatus === "done" && (
               <div className="rounded-2xl border border-sage-200/70 bg-sage-50/60 p-4">
                 <p className="flex items-center gap-2 text-sm text-sage-800">
                   <IconCheck className="h-4 w-4 shrink-0 text-sage-600" />
                   Saved to your notes.
                   {saveWarnings.length > 0 && " Some parts didn't fully save."}
                 </p>
-                <a
-                  href={`/notes/${savedNoteId}`}
-                  className="group mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-sage-700 underline-offset-4 transition-colors duration-200 ease-out hover:text-sage-900 hover:underline"
-                >
-                  Open note
-                  <IconArrowRight className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
-                </a>
               </div>
             )}
             {saveStatus === "error" && (
@@ -277,20 +276,12 @@ export function RecordScreen(options: RecordingSessionOptions = {}) {
         )}
       </div>
 
-      <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-canvas via-canvas to-transparent pt-8"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 2.5rem)" }}
-      >
-        <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-3 px-6">
-          {isRecording && <RecordingTimer />}
-          <Waveform levels={levels} active={isRecording} />
-          <RecordButton
-            status={status}
-            onStart={session.start}
-            onStop={session.stop}
-          />
-        </div>
-      </div>
+      <RecordingDock
+        status={status}
+        levels={levels}
+        onStart={session.start}
+        onStop={session.stop}
+      />
     </main>
   );
 }

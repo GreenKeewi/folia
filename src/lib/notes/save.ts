@@ -18,6 +18,8 @@ export interface SaveNoteInput {
    */
   audioUrl?: string | null;
   folderId?: string | null;
+  /** When set, updates this existing (draft) note row instead of inserting a new one. */
+  noteId?: string;
 }
 
 export interface SaveNoteResult {
@@ -42,28 +44,53 @@ export async function saveFinalizedNote(
   supabase: SupabaseClient,
   input: SaveNoteInput,
 ): Promise<SaveNoteResult> {
-  const { userId, transcript, blocks, finalizedNote, durationSeconds, audioUrl, folderId } =
+  const { userId, transcript, blocks, finalizedNote, durationSeconds, audioUrl, folderId, noteId: existingNoteId } =
     input;
 
-  const { data: noteRow, error: noteError } = await supabase
-    .from("notes")
-    .insert({
-      user_id: userId,
-      title: finalizedNote.title ?? "Untitled note",
-      duration_seconds: durationSeconds ?? null,
-      audio_url: audioUrl ?? null,
-      folder_id: folderId ?? null,
-    })
-    .select("id")
-    .single();
+  let noteId: string;
 
-  if (noteError || !noteRow) {
-    throw new SaveNoteError(
-      noteError?.message ?? "Could not save this note.",
-    );
+  if (existingNoteId) {
+    const { data: updatedRow, error: updateError } = await supabase
+      .from("notes")
+      .update({
+        title: finalizedNote.title ?? "Untitled note",
+        duration_seconds: durationSeconds ?? null,
+        audio_url: audioUrl ?? null,
+      })
+      .eq("id", existingNoteId)
+      .eq("user_id", userId)
+      .select("id")
+      .single();
+
+    if (updateError || !updatedRow) {
+      throw new SaveNoteError(
+        updateError?.message ?? "Could not save this note.",
+      );
+    }
+
+    noteId = updatedRow.id as string;
+  } else {
+    const { data: noteRow, error: noteError } = await supabase
+      .from("notes")
+      .insert({
+        user_id: userId,
+        title: finalizedNote.title ?? "Untitled note",
+        duration_seconds: durationSeconds ?? null,
+        audio_url: audioUrl ?? null,
+        folder_id: folderId ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (noteError || !noteRow) {
+      throw new SaveNoteError(
+        noteError?.message ?? "Could not save this note.",
+      );
+    }
+
+    noteId = noteRow.id as string;
   }
 
-  const noteId = noteRow.id as string;
   const warnings: string[] = [];
 
   const blockRows = buildBlockRows({ transcript, blocks, finalizedNote, noteId });

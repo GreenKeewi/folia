@@ -27,7 +27,7 @@ export function RecordButton({ status, onStart, onStop }: RecordButtonProps) {
       aria-pressed={isRecording}
       disabled={isBusy}
       onClick={isRecording ? onStop : onStart}
-      className="group relative grid h-24 w-24 place-items-center rounded-full bg-gradient-to-b from-sage-400 to-sage-600 shadow-[0_10px_30px_-8px_rgba(62,83,59,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] transition duration-200 ease-out hover:shadow-[0_14px_36px_-8px_rgba(62,83,59,0.6),inset_0_1px_0_rgba(255,255,255,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600 active:scale-[0.97] disabled:opacity-70"
+      className="group relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-sage-400 to-sage-600 shadow-[0_10px_30px_-8px_rgba(62,83,59,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] transition duration-200 ease-out hover:shadow-[0_14px_36px_-8px_rgba(62,83,59,0.6),inset_0_1px_0_rgba(255,255,255,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sage-600 active:scale-[0.97] disabled:opacity-70"
     >
       {isRecording && (
         <>
@@ -50,14 +50,14 @@ export function RecordButton({ status, onStart, onStop }: RecordButtonProps) {
         aria-hidden
         className={
           isRecording
-            ? "h-7 w-7 rounded-md bg-white shadow-sm"
-            : "h-9 w-9 rounded-full bg-white/95 shadow-sm transition-transform duration-200 ease-out group-hover:scale-105"
+            ? "h-4 w-4 rounded-md bg-white shadow-sm"
+            : "h-5 w-5 rounded-full bg-white/95 shadow-sm transition-transform duration-200 ease-out group-hover:scale-105"
         }
       />
       {isBusy && (
         <span
           aria-hidden
-          className="absolute h-9 w-9 animate-spin rounded-full border-2 border-white/40 border-t-white"
+          className="absolute h-6 w-6 animate-spin rounded-full border-2 border-white/40 border-t-white"
         />
       )}
     </button>

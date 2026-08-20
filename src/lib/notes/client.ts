@@ -9,6 +9,8 @@ export interface SaveNoteRequest {
   /** Storage path of the recording (see SaveNoteInput.audioUrl). */
   audioUrl?: string | null;
   folderId?: string | null;
+  /** When set, updates this existing (draft) note instead of inserting a new one. */
+  noteId?: string;
 }
 
 export interface SaveNoteResponse {
@@ -52,6 +54,38 @@ export const requestSaveNote: RequestSaveNote = async (input) => {
 
   const { noteId, warnings } = body as { noteId: string; warnings?: string[] };
   return { noteId, warnings: warnings ?? [] };
+};
+
+const CREATE_DRAFT_ERROR = "We couldn't start a new note. Please try again.";
+
+export type RequestCreateDraftNote = () => Promise<{ noteId: string }>;
+
+/** Browser-side caller for `POST /api/notes/draft`. */
+export const requestCreateDraftNote: RequestCreateDraftNote = async () => {
+  let response: Response;
+  try {
+    response = await fetch("/api/notes/draft", { method: "POST" });
+  } catch {
+    throw new Error(
+      "We couldn't reach Folia to start this note. Check your connection and try again.",
+    );
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" && body !== null && "error" in body
+        ? String((body as { error: unknown }).error)
+        : CREATE_DRAFT_ERROR;
+    throw new Error(message);
+  }
+
+  if (typeof body !== "object" || body === null || !("noteId" in body)) {
+    throw new Error(CREATE_DRAFT_ERROR);
+  }
+
+  return { noteId: (body as { noteId: string }).noteId };
 };
 
 const UPDATE_ERROR = "We couldn't save that change. Please try again.";

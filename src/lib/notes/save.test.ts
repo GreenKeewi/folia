@@ -26,6 +26,8 @@ function mockSupabase({
   subjectSelectError,
   subjectInsertError,
   subjectUpdateError,
+  draftUpdateError,
+  draftUpdateRow,
 }: {
   noteError?: { message: string };
   blocksError?: { message: string };
@@ -35,11 +37,15 @@ function mockSupabase({
   subjectSelectError?: { message: string };
   subjectInsertError?: { message: string };
   subjectUpdateError?: { message: string };
+  /** Error for the draft-note UPDATE-by-id path (distinct from the subject update). */
+  draftUpdateError?: { message: string };
+  draftUpdateRow?: { id: string } | null;
 } = {}) {
   const insertedBlocks: unknown[] = [];
   const insertedTags: unknown[] = [];
   const insertedSubjects: unknown[] = [];
   const noteUpdates: unknown[] = [];
+  const draftUpdates: unknown[] = [];
 
   const from = vi.fn((table: string) => {
     if (table === "notes") {
@@ -52,12 +58,35 @@ function mockSupabase({
                 : { data: { id: "note-1" }, error: null },
           }),
         }),
-        update: (values: unknown) => ({
-          eq: async () => {
-            noteUpdates.push(values);
-            return subjectUpdateError ? { error: subjectUpdateError } : { error: null };
-          },
-        }),
+        update: (values: unknown) => {
+          // Distinguish the draft-save update (has "title") from the
+          // subject-id-only update by shape, mirroring how the real code
+          // issues two different `.update()` calls on `notes`.
+          if (values && typeof values === "object" && "title" in values) {
+            draftUpdates.push(values);
+            return {
+              eq: () => ({
+                eq: () => ({
+                  select: () => ({
+                    single: async () =>
+                      draftUpdateError
+                        ? { data: null, error: draftUpdateError }
+                        : {
+                            data: draftUpdateRow ?? { id: "note-1" },
+                            error: null,
+                          },
+                  }),
+                }),
+              }),
+            };
+          }
+          return {
+            eq: async () => {
+              noteUpdates.push(values);
+              return subjectUpdateError ? { error: subjectUpdateError } : { error: null };
+            },
+          };
+        },
       };
     }
     if (table === "note_blocks") {
@@ -103,7 +132,7 @@ function mockSupabase({
     throw new Error(`Unexpected table ${table}`);
   });
 
-  return { from, insertedBlocks, insertedTags, insertedSubjects, noteUpdates };
+  return { from, insertedBlocks, insertedTags, insertedSubjects, noteUpdates, draftUpdates };
 }
 
 describe("saveFinalizedNote", () => {
@@ -252,5 +281,45 @@ describe("saveFinalizedNote", () => {
     expect(supabase.insertedTags).toHaveLength(0);
     const types = supabase.insertedBlocks.map((b) => (b as { type: string }).type);
     expect(types).toEqual(["transcript"]);
+  });
+
+  it("updates the existing draft row instead of inserting when noteId is given", async () => {
+    const supabase = mockSupabase({ draftUpdateRow: { id: "note-draft-1" } });
+
+    const result = await saveFinalizedNote(supabase as never, {
+      userId: "user-1",
+      transcript: "hello world",
+      blocks: [],
+      finalizedNote: baseFinalizedNote(),
+      noteId: "note-draft-1",
+    });
+
+    expect(result.noteId).toBe("note-draft-1");
+    expect(supabase.draftUpdates).toEqual([
+      {
+        title: "Lecture on tides",
+        duration_seconds: null,
+        audio_url: null,
+      },
+    ]);
+    expect(
+      supabase.insertedBlocks.every(
+        (b) => (b as { note_id: string }).note_id === "note-draft-1",
+      ),
+    ).toBe(true);
+  });
+
+  it("throws SaveNoteError when the draft update fails", async () => {
+    const supabase = mockSupabase({ draftUpdateError: { message: "not found" } });
+
+    await expect(
+      saveFinalizedNote(supabase as never, {
+        userId: "user-1",
+        transcript: "hello",
+        blocks: [],
+        finalizedNote: baseFinalizedNote(),
+        noteId: "missing-note",
+      }),
+    ).rejects.toBeInstanceOf(SaveNoteError);
   });
 });

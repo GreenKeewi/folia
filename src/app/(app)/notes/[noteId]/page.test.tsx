@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { render } from "@testing-library/react";
 
 const getNoteMock = vi.fn(async (..._args: unknown[]) => ({
   id: "note-1",
@@ -21,15 +22,33 @@ vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({})),
   getCurrentUser: (...args: unknown[]) => getCurrentUserMock(...args),
 }));
+const noteEditorPageMock = vi.fn((..._args: unknown[]) => null);
 vi.mock("@/components/notes/note-editor-page", () => ({
-  NoteEditorPage: () => null,
+  NoteEditorPage: (...args: unknown[]) => noteEditorPageMock(...args),
 }));
 
 import NotePage from "./page";
 
 describe("Note detail page", () => {
   it("marks the note as opened when it loads", async () => {
-    await NotePage({ params: Promise.resolve({ noteId: "note-1" }) });
+    await NotePage({
+      params: Promise.resolve({ noteId: "note-1" }),
+      searchParams: Promise.resolve({}),
+    });
     expect(markNoteOpenedMock).toHaveBeenCalledWith(expect.anything(), "note-1");
+  });
+
+  it("passes recordMode to NoteEditorPage when ?record=1 is present", async () => {
+    render(
+      await NotePage({
+        params: Promise.resolve({ noteId: "note-1" }),
+        searchParams: Promise.resolve({ record: "1" }),
+      }),
+    );
+
+    expect(noteEditorPageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ recordMode: true }),
+      undefined,
+    );
   });
 });

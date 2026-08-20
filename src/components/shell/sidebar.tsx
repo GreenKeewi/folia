@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Mic01Icon, Settings01Icon, SidebarLeftIcon } from "hugeicons-react";
 import { Logo } from "@/components/logo";
 import { PrimaryButton } from "./primary-button";
+import { requestCreateDraftNote } from "@/lib/notes/client";
 
 export interface SidebarProps {
   userEmail: string;
@@ -16,6 +19,20 @@ export function Sidebar({
   collapsed,
   onToggleCollapsed,
 }: SidebarProps) {
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
+
+  const handleNewNote = async () => {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const { noteId } = await requestCreateDraftNote();
+      router.push(`/notes/${noteId}?record=1`);
+    } catch {
+      setCreating(false);
+    }
+  };
+
   return (
     <aside
       className={`flex h-full flex-col justify-between rounded-[var(--radius-shell)] border border-border-default bg-canvas-raised/90 p-4 shadow-sm transition-[width] duration-200 ease-out ${
@@ -28,10 +45,11 @@ export function Sidebar({
         </div>
 
         <PrimaryButton
-          as="a"
-          href="/record"
+          type="button"
           aria-label="New note"
           iconOnly={collapsed}
+          disabled={creating}
+          onClick={handleNewNote}
           className={collapsed ? "mx-auto" : "w-full"}
         >
           <Mic01Icon size={16} />

@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const NAV = [
-  { href: "/notes", label: "Notes" },
-  { href: "/record", label: "Record" },
-] as const;
+const NAV = [{ href: "/notes", label: "Notes" }] as const;
 
 /**
  * The one shared header for every signed-in surface. Same nav, same

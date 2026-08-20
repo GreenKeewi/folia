@@ -1,8 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NotesGallery } from "./gallery";
 import type { NoteSummary } from "@/lib/notes/queries";
+
+const push = vi.fn();
+const requestCreateDraftNoteMock = vi.fn(async (..._args: unknown[]) => ({
+  noteId: "note-draft",
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
+
+vi.mock("@/lib/notes/client", () => ({
+  requestCreateDraftNote: (...args: unknown[]) => requestCreateDraftNoteMock(...args),
+}));
 
 const NOTE: NoteSummary = {
   id: "note-1",
@@ -21,6 +34,11 @@ const NO_FILTERS = {
 } as const;
 
 describe("NotesGallery", () => {
+  beforeEach(() => {
+    push.mockClear();
+    requestCreateDraftNoteMock.mockClear();
+  });
+
   it("renders notes with title, snippet, and date", () => {
     render(
       <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
@@ -44,14 +62,16 @@ describe("NotesGallery", () => {
     expect(screen.getByText(/no notes yet/i)).toBeInTheDocument();
   });
 
-  it("always has a one-click + New note link to /record", () => {
+  it("always has a one-click + New note button that creates a draft and navigates into recording mode", async () => {
+    const user = userEvent.setup();
     render(
       <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
     );
 
-    expect(screen.getByRole("link", { name: /new note/i })).toHaveAttribute(
-      "href",
-      "/record",
+    await user.click(screen.getByRole("button", { name: /new note/i }));
+
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/notes/note-draft?record=1"),
     );
   });
 

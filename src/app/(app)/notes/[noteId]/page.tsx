@@ -8,8 +8,10 @@ export const dynamic = "force-dynamic";
 
 export default async function NotePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ noteId: string }>;
+  searchParams: Promise<{ record?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) {
@@ -17,6 +19,7 @@ export default async function NotePage({
   }
 
   const { noteId } = await params;
+  const { record } = await searchParams;
   const supabase = await createServerSupabaseClient();
   const note = await getNote(supabase, noteId);
 
@@ -26,5 +29,5 @@ export default async function NotePage({
 
   await markNoteOpened(supabase, noteId);
 
-  return <NoteEditorPage note={note} />;
+  return <NoteEditorPage note={note} recordMode={record === "1"} />;
 }

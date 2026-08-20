@@ -1,6 +1,11 @@
 // src/components/shell/app-shell.test.tsx
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 import { AppShell } from "./app-shell";
 
 describe("AppShell", () => {
@@ -10,7 +15,7 @@ describe("AppShell", () => {
         <p>Page content</p>
       </AppShell>,
     );
-    expect(screen.getByRole("link", { name: /new note/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /new note/i })).toBeInTheDocument();
     expect(screen.getByText("Page content")).toBeInTheDocument();
   });
 

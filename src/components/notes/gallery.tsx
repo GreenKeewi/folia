@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Folder, NoteSummary, SubjectOption } from "@/lib/notes/queries";
+import { requestCreateDraftNote } from "@/lib/notes/client";
 import { FilterBar, type FilterState } from "./filter-bar";
 import {
   IconMic,
@@ -220,6 +222,19 @@ export function NotesGallery({
   const [failedId, setFailedId] = useState<string | null>(null);
   const [isClearing, setIsClearing] = useState(false);
   const [clearingText, setClearingText] = useState("");
+  const [creatingNote, setCreatingNote] = useState(false);
+  const router = useRouter();
+
+  const handleNewNote = useCallback(async () => {
+    if (creatingNote) return;
+    setCreatingNote(true);
+    try {
+      const { noteId } = await requestCreateDraftNote();
+      router.push(`/notes/${noteId}?record=1`);
+    } catch {
+      setCreatingNote(false);
+    }
+  }, [creatingNote, router]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -417,13 +432,15 @@ export function NotesGallery({
                   : `${notes.length} note${notes.length === 1 ? "" : "s"}`}
               </p>
             </div>
-            <a
-              href="/record"
-              className="group inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.1),0_6px_16px_-8px_rgba(63,83,59,0.5)] transition-all duration-200 ease-out hover:bg-sage-800 hover:shadow-[0_1px_2px_rgba(28,25,23,0.1),0_8px_20px_-8px_rgba(63,83,59,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98]"
+            <button
+              type="button"
+              onClick={handleNewNote}
+              disabled={creatingNote}
+              className="group inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.1),0_6px_16px_-8px_rgba(63,83,59,0.5)] transition-all duration-200 ease-out hover:bg-sage-800 hover:shadow-[0_1px_2px_rgba(28,25,23,0.1),0_8px_20px_-8px_rgba(63,83,59,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98] disabled:opacity-60"
             >
               <IconMic className="h-3.5 w-3.5" />
               New note
-            </a>
+            </button>
           </div>
 
           <div
@@ -512,6 +529,8 @@ export function NotesGallery({
               hasFolder={Boolean(folderId)}
               hasFilters={hasActiveFilters}
               onClearSearch={() => setSearch("")}
+              onNewNote={handleNewNote}
+              creatingNote={creatingNote}
             />
           ) : (
             <ul
@@ -574,11 +593,15 @@ function EmptyState({
   hasFolder,
   hasFilters,
   onClearSearch,
+  onNewNote,
+  creatingNote,
 }: {
   hasSearch: boolean;
   hasFolder: boolean;
   hasFilters: boolean;
   onClearSearch: () => void;
+  onNewNote: () => void;
+  creatingNote: boolean;
 }) {
   const staggerRef = useRef<HTMLDivElement>(null);
 
@@ -638,12 +661,14 @@ function EmptyState({
       <p className="t-stagger-line t-stagger-line--1 font-serif text-2xl italic text-stone-400">
         No notes yet — hit record.
       </p>
-      <a
-        href="/record"
-        className="mt-4 inline-block rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.08)] transition-all duration-200 ease-out hover:bg-sage-800 active:scale-[0.98]"
+      <button
+        type="button"
+        onClick={onNewNote}
+        disabled={creatingNote}
+        className="mt-4 inline-block rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.08)] transition-all duration-200 ease-out hover:bg-sage-800 active:scale-[0.98] disabled:opacity-60"
       >
         Record your first note
-      </a>
+      </button>
     </div>
   );
 }

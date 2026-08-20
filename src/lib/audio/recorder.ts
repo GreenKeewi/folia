@@ -112,11 +112,18 @@ function createLevelMeter(stream: MediaStream): LevelMeter {
   };
 }
 
+/** Gain applied before clamping so normal speaking volume reads as visibly larger bars. */
+const AMPLITUDE_GAIN = 1.8;
+
+/** Peaks below this (out of 128) are treated as silence, so idle mic hiss doesn't jitter the bars. */
+const NOISE_GATE = 3;
+
 /** Byte time-domain data is centred on 128; distance from centre is amplitude. */
-function peakAmplitude(buffer: Uint8Array): number {
+export function peakAmplitude(buffer: Uint8Array): number {
   let peak = 0;
   for (const sample of buffer) {
     peak = Math.max(peak, Math.abs(sample - 128));
   }
-  return Math.min(1, peak / 128);
+  if (peak < NOISE_GATE) return 0;
+  return Math.min(1, (peak * AMPLITUDE_GAIN) / 128);
 }

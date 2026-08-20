@@ -281,6 +281,35 @@ export async function createFolder(
   return toFolder(data as RawFolder);
 }
 
+/**
+ * Inserts an empty note row up front, before recording starts, so "New note"
+ * can navigate straight into `/notes/[noteId]` in recording mode. The final
+ * save (`saveFinalizedNote`) fills this row in via UPDATE once recording
+ * finishes.
+ */
+export async function createDraftNote(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<{ id: string }> {
+  const { data, error } = await supabase
+    .from("notes")
+    .insert({
+      user_id: userId,
+      title: null,
+      duration_seconds: null,
+      audio_url: null,
+      folder_id: null,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not create that note.");
+  }
+
+  return { id: (data as { id: string }).id };
+}
+
 export async function getNote(
   supabase: SupabaseClient,
   noteId: string,

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  createDraftNote,
   createFolder,
   deleteNote,
   getNote,
@@ -491,5 +492,38 @@ describe("deleteNote", () => {
       deleteNote(client({ notes }, storage), "note-1"),
     ).rejects.toThrow("rls");
     expect(storage.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("createDraftNote", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("inserts a minimal empty note row and returns its id", async () => {
+    const notes = builder(ok({ id: "note-draft-1" }));
+
+    const result = await createDraftNote(client({ notes }), "user-1");
+
+    expect(result).toEqual({ id: "note-draft-1" });
+    expect(callsTo(notes, "insert")).toEqual([
+      [
+        {
+          user_id: "user-1",
+          title: null,
+          duration_seconds: null,
+          audio_url: null,
+          folder_id: null,
+        },
+      ],
+    ]);
+  });
+
+  it("throws when the insert fails", async () => {
+    const notes = builder({ data: null, error: { message: "db down" } });
+
+    await expect(
+      createDraftNote(client({ notes }), "user-1"),
+    ).rejects.toThrow("db down");
   });
 });
