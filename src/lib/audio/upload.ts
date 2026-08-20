@@ -1,4 +1,4 @@
-import { createAnonClient } from "@/lib/supabase/client";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 const AUDIO_BUCKET = "note-audio";
 
@@ -34,7 +34,7 @@ export const uploadRecordingAudio: UploadRecordingAudio = async (blob) => {
   if (blob.size === 0) return null;
   if (blob.size > MAX_RECORDING_BYTES) return { skipped: "too-large" };
 
-  const supabase = createAnonClient();
+  const supabase = createBrowserSupabaseClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

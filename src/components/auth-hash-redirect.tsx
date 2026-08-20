@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createAnonClient } from "@/lib/supabase/client";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { POST_LOGIN_PATH, SIGN_IN_PATH } from "@/lib/auth/routes";
 
 const GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
@@ -29,7 +29,7 @@ export function AuthHashRedirect() {
 
     async function run() {
       try {
-        const supabase = createAnonClient();
+        const supabase = createBrowserSupabaseClient();
         const { data, error } = await supabase.auth.getSession();
         if (error || !data.session) throw error ?? new Error("No session found in URL.");
       } catch (err) {
