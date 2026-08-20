@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FinalizedNote } from "@/lib/finalize/types";
 import type { StructuredBlock } from "@/components/record/types";
+import { formatTranscriptToBlocks } from "@/lib/structure/format";
+import type { NoteBlockDraft } from "@/lib/notes/types";
 
 export interface SaveNoteInput {
   userId: string;
@@ -93,7 +95,8 @@ export async function saveFinalizedNote(
 
   const warnings: string[] = [];
 
-  const blockRows = buildBlockRows({ transcript, blocks, finalizedNote, noteId });
+  const drafts = await formatTranscriptToBlocks({ transcript, blocks, finalizedNote });
+  const blockRows = drafts.map((draft) => draftToRow(draft, noteId));
 
   if (blockRows.length > 0) {
     const { error: blocksError } = await supabase
@@ -168,74 +171,13 @@ async function resolveSubjectId(
   return (created as { id: string }).id;
 }
 
-function buildBlockRows({
-  transcript,
-  blocks,
-  finalizedNote,
-  noteId,
-}: {
-  transcript: string;
-  blocks: StructuredBlock[];
-  finalizedNote: FinalizedNote;
-  noteId: string;
-}) {
-  const rows: {
-    note_id: string;
-    type: string;
-    content: Record<string, unknown>;
-    order: number;
-    timestamp_start: number | null;
-    timestamp_end: number | null;
-  }[] = [];
-  let order = 0;
-
-  const push = (
-    type: string,
-    content: Record<string, unknown>,
-    timestampStart: number | null = null,
-    timestampEnd: number | null = null,
-  ) => {
-    rows.push({
-      note_id: noteId,
-      type,
-      content,
-      order: order++,
-      timestamp_start: timestampStart,
-      timestamp_end: timestampEnd,
-    });
+function draftToRow(draft: NoteBlockDraft, noteId: string) {
+  return {
+    note_id: noteId,
+    type: draft.type,
+    content: draft.content as Record<string, unknown>,
+    order: draft.order,
+    timestamp_start: draft.timestampStart,
+    timestamp_end: draft.timestampEnd,
   };
-
-  if (transcript.trim()) {
-    push("transcript", { text: transcript });
-  }
-
-  if (finalizedNote.summary) {
-    push("summary", { text: finalizedNote.summary });
-  }
-
-  if (finalizedNote.todos.length > 0) {
-    push("todo", {
-      items: finalizedNote.todos.map((todo) => ({
-        text: todo.text,
-        done: todo.done,
-        trigger: todo.trigger ?? null,
-      })),
-    });
-  }
-
-  for (const block of blocks) {
-    if (block.kind === "latex") {
-      push("formula", { source: block.source });
-    } else if (block.kind === "mermaid") {
-      push("diagram", { source: block.source });
-    } else if (block.kind === "chart") {
-      push("chart", { title: block.title ?? null, points: block.points });
-    }
-  }
-
-  if (finalizedNote.flashcards && finalizedNote.flashcards.length > 0) {
-    push("flashcard", { cards: finalizedNote.flashcards });
-  }
-
-  return rows;
 }
