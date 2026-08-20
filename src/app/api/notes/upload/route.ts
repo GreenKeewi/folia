@@ -13,9 +13,18 @@ import { finalizeNote } from "@/lib/finalize";
 import { resolveFinalizeOverrides } from "@/lib/finalize/llm";
 import { transcribeAudioFile } from "@/lib/stt/transcribe-file";
 import { RECORDING_AUDIO_BUCKET } from "@/lib/audio/upload";
-import { validateAudioFile } from "@/lib/audio/upload-file";
+import { validateAudioFile, MAX_UPLOAD_BYTES } from "@/lib/audio/upload-file";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Extra headroom allowed on top of {@link MAX_UPLOAD_BYTES} when rejecting a
+ * request via its Content-Length header, since that header counts the whole
+ * multipart envelope (boundaries, filename, other form fields), not just the
+ * file bytes. 1MB of slack comfortably covers any realistic envelope while
+ * still bounding the buffered body to ~501MB.
+ */
+const CONTENT_LENGTH_SLACK_BYTES = 1024 * 1024;
 
 /**
  * Accepts an uploaded audio file, creates its note immediately, and kicks off
@@ -29,6 +38,25 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return Response.json({ error: "Please sign in to upload audio." }, { status: 401 });
+  }
+
+  // Reject clearly-oversized payloads from the Content-Length header before
+  // `request.formData()` buffers the whole body into memory. The header
+  // counts the entire multipart envelope (boundaries, filename, other
+  // fields), so allow slack above the per-file cap; the precise per-file
+  // validation below still runs after parsing. Chunked requests report no
+  // Content-Length and skip this pre-check.
+  const contentLength = Number(request.headers?.get("content-length") ?? Number.NaN);
+  if (
+    !Number.isNaN(contentLength) &&
+    contentLength > MAX_UPLOAD_BYTES + CONTENT_LENGTH_SLACK_BYTES
+  ) {
+    return Response.json(
+      {
+        error: `That file is too large to upload (max ${MAX_UPLOAD_BYTES / (1024 * 1024)}MB).`,
+      },
+      { status: 413 },
+    );
   }
 
   let form: FormData;

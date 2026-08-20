@@ -47,6 +47,16 @@ export function SummaryPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Tracks the note+mode the current `content` belongs to. Without this,
+  // switching mode pills renders the previous mode's summary under the new
+  // label for the frames between the click and the fetch effect — and
+  // `SummaryModeContentView` interprets `content` by the *new* mode, so e.g.
+  // Detail text under Study Guide reads as "Not enough was said" instead of
+  // showing anything real. Guarding the render by provenance makes a
+  // mismatched frame unrenderable regardless of timing.
+  const [contentFor, setContentFor] = useState<string | null>(null);
+  const contentKey = `${noteId}:${mode}`;
+
   useEffect(() => {
     if (isRecording) return;
     let cancelled = false;
@@ -56,7 +66,10 @@ export function SummaryPanel({
       setError(null);
       try {
         const result = await fetchNoteSummary(noteId, mode);
-        if (!cancelled) setContent(result.content);
+        if (!cancelled) {
+          setContent(result.content);
+          setContentFor(`${noteId}:${mode}`);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -130,7 +143,7 @@ export function SummaryPanel({
             {error}
           </p>
         )}
-        {!loading && !error && content && (
+        {!loading && !error && content && contentFor === contentKey && (
           <SummaryModeContentView mode={mode} content={content} />
         )}
       </div>
