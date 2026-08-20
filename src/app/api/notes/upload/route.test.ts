@@ -23,11 +23,13 @@ vi.mock("@/lib/notes/queries", () => ({
 }));
 
 const saveFinalizedNote = vi.fn();
-class SaveNoteError extends Error {}
-vi.mock("@/lib/notes/save", () => ({
-  saveFinalizedNote: (...args: unknown[]) => saveFinalizedNote(...args),
-  SaveNoteError,
-}));
+vi.mock("@/lib/notes/save", () => {
+  class SaveNoteError extends Error {}
+  return {
+    saveFinalizedNote: (...args: unknown[]) => saveFinalizedNote(...args),
+    SaveNoteError,
+  };
+});
 
 const finalizeNote = vi.fn();
 vi.mock("@/lib/finalize", () => ({
@@ -109,8 +111,18 @@ describe("POST /api/notes/upload", () => {
   it("rejects a file over the size cap without creating a note", async () => {
     getCurrentUser.mockResolvedValue({ id: "user-1" });
     const hugeFile = mp3File("huge.mp3", 501 * 1024 * 1024);
+    // jsdom's multipart FormData parsing is lossy for large payloads (it
+    // loses the real size/name on the request.formData() round trip), so
+    // stub formData() directly rather than serializing through Request.
+    const request = {
+      formData: async () => {
+        const form = new FormData();
+        form.set("file", hugeFile);
+        return form;
+      },
+    } as unknown as Request;
 
-    const response = await POST(uploadRequest(hugeFile));
+    const response = await POST(request);
 
     expect(response.status).toBe(413);
     expect(createProcessingNote).not.toHaveBeenCalled();
@@ -126,7 +138,6 @@ describe("POST /api/notes/upload", () => {
     listSubjectLabels.mockResolvedValue([]);
     finalizeNote.mockResolvedValue({ title: "Lecture", summary: "s", tags: [], todos: [] });
     saveFinalizedNote.mockResolvedValue({ noteId: "note-1", warnings: [] });
-    supabase.notesUpdate = vi.fn();
     (supabase as unknown as { from: unknown }).from = vi.fn(() => ({
       update: () => ({ eq: () => Promise.resolve({ error: null }) }),
     }));
@@ -176,6 +187,7 @@ describe("POST /api/notes/upload", () => {
     createProcessingNote.mockResolvedValue({ id: "note-1" });
     setNoteAudioPath.mockResolvedValue(undefined);
     transcribeAudioFile.mockRejectedValue(new Error("Transcription failed with status 500"));
+    markNoteProcessingFailed.mockResolvedValue(undefined);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     try {

@@ -52,6 +52,8 @@ const NOTE: NoteDetail = {
   durationSeconds: null,
   audioUrl: null,
   folderId: null,
+  status: "draft",
+  processingError: null,
   blocks: [],
 };
 

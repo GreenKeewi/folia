@@ -61,6 +61,10 @@ export function UploadAudioButton({
 
   return (
     <>
+      {/* handleClick only dereferences inputRef inside its own body (run on
+          click, not during this render) — react-hooks/refs can't see that a
+          render-prop value is a callback rather than an immediate ref read. */}
+      {/* eslint-disable-next-line react-hooks/refs */}
       {children({ uploading, onClick: handleClick })}
       <input
         ref={inputRef}

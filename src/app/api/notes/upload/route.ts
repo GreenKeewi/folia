@@ -42,11 +42,19 @@ export async function POST(request: Request) {
   }
 
   const file = form.get("file");
-  if (!(file instanceof Blob)) {
+  // `instanceof Blob`/`File` can fail across realms (e.g. jsdom's File vs.
+  // Node/undici's), so duck-type on the shape a Blob/File actually needs.
+  const isFileLike =
+    typeof file === "object" &&
+    file !== null &&
+    typeof (file as Blob).arrayBuffer === "function" &&
+    typeof (file as Blob).size === "number" &&
+    typeof (file as Blob).type === "string";
+  if (!isFileLike) {
     return Response.json({ error: "No audio file was attached." }, { status: 400 });
   }
 
-  const filename = file instanceof File ? file.name : "upload";
+  const filename = "name" in file && typeof file.name === "string" ? file.name : "upload";
   const validation = validateAudioFile({ type: file.type, name: filename, size: file.size });
   if (!validation.ok) {
     const status = validation.error?.includes("too large") ? 413 : 415;

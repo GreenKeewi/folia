@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const push = vi.fn();
@@ -49,9 +49,14 @@ describe("UploadAudioButton", () => {
     const requestUpload = vi.fn();
     renderButton(requestUpload);
 
+    // userEvent.upload() enforces the input's `accept` filter and won't fire
+    // a change event for a mismatched type; real browsers allow picking any
+    // file via "All Files", so dispatch the change event directly to
+    // exercise our own JS-side validation instead of testing-library's.
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const badFile = new File([new Uint8Array(10)], "video.mov", { type: "video/quicktime" });
-    await userEvent.upload(input, badFile);
+    Object.defineProperty(input, "files", { value: [badFile], configurable: true });
+    fireEvent.change(input);
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/mp3|m4a|wav|webm|ogg/i);
