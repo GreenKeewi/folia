@@ -68,27 +68,6 @@ export function FinalizedNoteView({
         </p>
       )}
 
-      {note.tags && note.tags.length > 0 && (
-        <>
-          <h3 id="tags-heading" className="sr-only">
-            Topics
-          </h3>
-          <ul
-            aria-labelledby="tags-heading"
-            className="mt-4 flex flex-wrap gap-2"
-          >
-            {note.tags.map((tag) => (
-              <li
-                key={tag}
-                className="rounded-full bg-sage-100 px-3 py-1 text-xs text-sage-800"
-              >
-                {tag}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
       {note.todos.length > 0 && (
         <section aria-labelledby="final-todos-heading" className="mt-8">
           <h3
@@ -150,7 +129,7 @@ export function FinalizedNoteView({
             {note.flashcards.map((card) => (
               <div
                 key={card.front}
-                className="rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
+                className="rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
               >
                 <dt className="font-note text-[15px] font-medium text-stone-900">
                   {card.front}
@@ -191,6 +170,7 @@ const LABELS: Record<FinalizedNote["errors"][number]["artifact"], string> = {
   title: "the title",
   summary: "the summary",
   tags: "the topics",
+  subject: "the subject",
   studyGuide: "the study guide",
   flashcards: "the flashcards",
 };

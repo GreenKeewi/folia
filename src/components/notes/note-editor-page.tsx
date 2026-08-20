@@ -7,8 +7,19 @@ import {
   requestUpdateTitle,
 } from "@/lib/notes/client";
 import { NoteEditor } from "./note-editor";
+import { NoteRecordingView } from "./note-recording-view";
 
-export function NoteEditorPage({ note }: { note: NoteDetail }) {
+export function NoteEditorPage({
+  note,
+  recordMode = false,
+}: {
+  note: NoteDetail;
+  recordMode?: boolean;
+}) {
+  if (recordMode) {
+    return <NoteRecordingView note={note} />;
+  }
+
   return (
     <NoteEditor
       note={note}

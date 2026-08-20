@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  createDraftNote,
   createFolder,
   deleteNote,
   getNote,
   listFolders,
   listNotes,
+  listSubjectLabels,
+  markNoteOpened,
   updateNoteBlockContent,
 } from "./queries";
 
@@ -17,7 +20,20 @@ interface Builder {
   [method: string]: unknown;
 }
 
-const CHAINED = ["select", "eq", "in", "order", "insert", "update", "delete", "textSearch"];
+const CHAINED = [
+  "select",
+  "eq",
+  "in",
+  "order",
+  "insert",
+  "update",
+  "delete",
+  "textSearch",
+  "gte",
+  "lte",
+  "is",
+  "not",
+];
 const TERMINAL = ["single", "maybeSingle"];
 
 /**
@@ -74,7 +90,6 @@ const summaryRow = {
   created_at: "2026-08-01T10:00:00Z",
   duration_seconds: 620,
   folder_id: "folder-1",
-  tags: [{ label: "biology" }],
 };
 
 const summaryBlock = {
@@ -102,7 +117,7 @@ describe("listNotes", () => {
     vi.clearAllMocks();
   });
 
-  it("returns notes newest first with a summary snippet and tag labels", async () => {
+  it("returns notes newest first with a summary snippet", async () => {
     const notes = builder(ok([summaryRow]));
     const blocks = builder(ok([summaryBlock, transcriptBlock]));
 
@@ -119,7 +134,6 @@ describe("listNotes", () => {
         createdAt: "2026-08-01T10:00:00Z",
         durationSeconds: 620,
         folderId: "folder-1",
-        tags: ["biology"],
       },
     ]);
   });
@@ -142,6 +156,68 @@ describe("listNotes", () => {
     });
 
     expect(callsTo(notes, "eq")).toEqual([["folder_id", "folder-1"]]);
+  });
+
+  it("filters to a subject when one is selected", async () => {
+    const notes = builder(ok([summaryRow]));
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      subjectId: "subject-1",
+    });
+
+    expect(callsTo(notes, "eq")).toContainEqual(["subject_id", "subject-1"]);
+  });
+
+  it("filters to notes edited in the last 7 days when recentlyEdited is set", async () => {
+    const notes = builder(ok([summaryRow]));
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      recentlyEdited: true,
+    });
+
+    expect(callsTo(notes, "gte")[0][0]).toBe("updated_at");
+  });
+
+  it("filters to unopened notes when unreadOnly is set", async () => {
+    const notes = builder(ok([summaryRow]));
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      unreadOnly: true,
+    });
+
+    expect(callsTo(notes, "is")).toContainEqual(["opened_at", null]);
+  });
+
+  it("buckets notes by duration terciles computed over the user's full note set", async () => {
+    // Durations: 10, 20, 30, 40, 50, 60 seconds. Linear-interpolation
+    // percentile at p=1/3 over 6 sorted values: index = (1/3)*(6-1) =
+    // 1.667 -> between the 20 and 30 entries -> 20 + 0.667*(30-20) = 26.667.
+    const notes = builder(
+      ok([
+        { duration_seconds: 10 },
+        { duration_seconds: 20 },
+        { duration_seconds: 30 },
+        { duration_seconds: 40 },
+        { duration_seconds: 50 },
+        { duration_seconds: 60 },
+      ]),
+      ok([summaryRow]),
+    );
+    const blocks = builder(ok([]));
+
+    await listNotes(client({ notes, note_blocks: blocks }), {
+      durationBucket: "short",
+    });
+
+    // First query reads all durations to compute bucket bounds, second
+    // query applies the resulting lte() bound.
+    const lteCalls = callsTo(notes, "lte");
+    expect(lteCalls).toHaveLength(1);
+    expect(lteCalls[0][0]).toBe("duration_seconds");
+    expect(lteCalls[0][1]).toBeCloseTo(26.667, 2);
   });
 
   it("searches titles and transcripts, then loads the union of the matches", async () => {
@@ -194,7 +270,7 @@ describe("listNotes", () => {
 });
 
 describe("getNote", () => {
-  it("returns the note with ordered blocks, numeric timestamps, and tags", async () => {
+  it("returns the note with ordered blocks and numeric timestamps", async () => {
     const notes = builder(
       ok({
         id: "note-1",
@@ -207,10 +283,9 @@ describe("getNote", () => {
       }),
     );
     const blocks = builder(ok([summaryBlock, transcriptBlock]));
-    const tags = builder(ok([{ label: "biology" }]));
 
     const detail = await getNote(
-      client({ notes, note_blocks: blocks, tags }),
+      client({ notes, note_blocks: blocks }),
       "note-1",
     );
 
@@ -220,16 +295,14 @@ describe("getNote", () => {
       timestampStart: 0,
       timestampEnd: 4.5,
     });
-    expect(detail?.tags).toEqual(["biology"]);
   });
 
   it("returns null when the note is not visible to this user", async () => {
     const notes = builder(ok(null));
     const blocks = builder(ok([]));
-    const tags = builder(ok([]));
 
     await expect(
-      getNote(client({ notes, note_blocks: blocks, tags }), "note-9"),
+      getNote(client({ notes, note_blocks: blocks }), "note-9"),
     ).resolves.toBeNull();
   });
 });
@@ -277,6 +350,48 @@ describe("folders", () => {
     expect(callsTo(folders, "insert")).toEqual([
       [{ user_id: "user-1", name: "Physics", color: null }],
     ]);
+  });
+});
+
+describe("listSubjectLabels", () => {
+  it("returns subjects with their ids, ordered by the server-side sort", async () => {
+    const subjects = builder(
+      ok([
+        { id: "s-1", label: "Calculus" },
+        { id: "s-2", label: "History" },
+      ]),
+    );
+
+    await expect(listSubjectLabels(client({ subjects }))).resolves.toEqual([
+      { id: "s-1", label: "Calculus" },
+      { id: "s-2", label: "History" },
+    ]);
+    expect(callsTo(subjects, "order")).toEqual([["label", { ascending: true }]]);
+  });
+
+  it("surfaces a query failure", async () => {
+    const subjects = builder({ data: null, error: { message: "boom" } });
+
+    await expect(listSubjectLabels(client({ subjects }))).rejects.toThrow("boom");
+  });
+});
+
+describe("markNoteOpened", () => {
+  it("sets opened_at when the note has not been opened yet", async () => {
+    const notes = builder(ok({ opened_at: null }), ok({}));
+
+    await markNoteOpened(client({ notes }), "note-1");
+
+    expect(callsTo(notes, "update")).toHaveLength(1);
+    expect(callsTo(notes, "update")[0][0]).toHaveProperty("opened_at");
+  });
+
+  it("does nothing when the note was already opened", async () => {
+    const notes = builder(ok({ opened_at: "2026-08-01T00:00:00Z" }));
+
+    await markNoteOpened(client({ notes }), "note-1");
+
+    expect(callsTo(notes, "update")).toHaveLength(0);
   });
 });
 
@@ -377,5 +492,38 @@ describe("deleteNote", () => {
       deleteNote(client({ notes }, storage), "note-1"),
     ).rejects.toThrow("rls");
     expect(storage.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("createDraftNote", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("inserts a minimal empty note row and returns its id", async () => {
+    const notes = builder(ok({ id: "note-draft-1" }));
+
+    const result = await createDraftNote(client({ notes }), "user-1");
+
+    expect(result).toEqual({ id: "note-draft-1" });
+    expect(callsTo(notes, "insert")).toEqual([
+      [
+        {
+          user_id: "user-1",
+          title: null,
+          duration_seconds: null,
+          audio_url: null,
+          folder_id: null,
+        },
+      ],
+    ]);
+  });
+
+  it("throws when the insert fails", async () => {
+    const notes = builder({ data: null, error: { message: "db down" } });
+
+    await expect(
+      createDraftNote(client({ notes }), "user-1"),
+    ).rejects.toThrow("db down");
   });
 });

@@ -2,28 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Logo } from "@/components/logo";
 
-const NAV = [
-  { href: "/notes", label: "Notes" },
-  { href: "/record", label: "Record" },
-] as const;
+const NAV = [{ href: "/notes", label: "Notes" }] as const;
 
 /**
- * The one shared header for every signed-in surface. Same logo target,
- * same nav, same sign-out — wayfinding stops depending on which page
- * you landed on.
+ * The one shared header for every signed-in surface. Same nav, same
+ * sign-out — wayfinding stops depending on which page you landed on. No
+ * logo here: the sidebar shell already renders it once per session.
  */
 export function AppHeader() {
   const pathname = usePathname();
 
   return (
     <header className="flex items-center justify-between gap-3">
-      <Logo href="/notes" />
-
       <nav
         aria-label="Primary"
-        className="flex items-center gap-1 rounded-full border border-stone-200/80 bg-canvas-raised p-1 shadow-sm"
+        className="flex items-center gap-1 rounded-full border border-border-default bg-canvas-raised p-1 shadow-sm"
       >
         {NAV.map(({ href, label }) => {
           const active = pathname === href;

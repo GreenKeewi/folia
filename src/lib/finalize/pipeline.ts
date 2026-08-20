@@ -4,6 +4,7 @@ import {
   generateFlashcardsStub,
   generateStudyGuideStub,
   generateSummaryStub,
+  generateSubjectStub,
   generateTagsStub,
   generateTitleStub,
   type Generator,
@@ -21,6 +22,7 @@ export interface FinalizeOverrides {
   generateTitle?: Generator<string>;
   generateSummary?: Generator<string>;
   generateTags?: Generator<string[]>;
+  generateSubject?: Generator<string>;
   generateStudyGuide?: Generator<StudyGuide>;
   generateFlashcards?: Generator<Flashcard[]>;
 }
@@ -46,6 +48,7 @@ export async function finalizeNote(
     generateTitle = generateTitleStub,
     generateSummary = generateSummaryStub,
     generateTags = generateTagsStub,
+    generateSubject = generateSubjectStub,
     generateStudyGuide = generateStudyGuideStub,
     generateFlashcards = generateFlashcardsStub,
   } = overrides;
@@ -65,6 +68,7 @@ export async function finalizeNote(
       title: null,
       summary: null,
       tags: null,
+      subject: null,
       todos,
       educational,
       studyGuide: null,
@@ -85,10 +89,11 @@ export async function finalizeNote(
     }
   };
 
-  const [title, summary, tags, studyGuide, flashcards] = await Promise.all([
+  const [title, summary, tags, subject, studyGuide, flashcards] = await Promise.all([
     run("title", generateTitle),
     run("summary", generateSummary),
     run("tags", generateTags),
+    run("subject", generateSubject),
     educational.isEducational
       ? run("studyGuide", generateStudyGuide)
       : Promise.resolve(null),
@@ -101,6 +106,7 @@ export async function finalizeNote(
     title: emptyToNull(title),
     summary: emptyToNull(summary),
     tags: tags && tags.length > 0 ? tags : null,
+    subject: emptyToNull(subject),
     todos,
     educational,
     studyGuide: studyGuide && studyGuide.sections.length > 0 ? studyGuide : null,

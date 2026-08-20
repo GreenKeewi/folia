@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FinalizedNote } from "@/lib/finalize/types";
 import type { StructuredBlock } from "@/components/record/types";
+import { formatTranscriptToBlocks } from "@/lib/structure/format";
+import type { NoteBlockDraft } from "@/lib/notes/types";
 
 export interface SaveNoteInput {
   userId: string;
@@ -18,6 +20,8 @@ export interface SaveNoteInput {
    */
   audioUrl?: string | null;
   folderId?: string | null;
+  /** When set, updates this existing (draft) note row instead of inserting a new one. */
+  noteId?: string;
 }
 
 export interface SaveNoteResult {
@@ -42,31 +46,57 @@ export async function saveFinalizedNote(
   supabase: SupabaseClient,
   input: SaveNoteInput,
 ): Promise<SaveNoteResult> {
-  const { userId, transcript, blocks, finalizedNote, durationSeconds, audioUrl, folderId } =
+  const { userId, transcript, blocks, finalizedNote, durationSeconds, audioUrl, folderId, noteId: existingNoteId } =
     input;
 
-  const { data: noteRow, error: noteError } = await supabase
-    .from("notes")
-    .insert({
-      user_id: userId,
-      title: finalizedNote.title ?? "Untitled note",
-      duration_seconds: durationSeconds ?? null,
-      audio_url: audioUrl ?? null,
-      folder_id: folderId ?? null,
-    })
-    .select("id")
-    .single();
+  let noteId: string;
 
-  if (noteError || !noteRow) {
-    throw new SaveNoteError(
-      noteError?.message ?? "Could not save this note.",
-    );
+  if (existingNoteId) {
+    const { data: updatedRow, error: updateError } = await supabase
+      .from("notes")
+      .update({
+        title: finalizedNote.title ?? "Untitled note",
+        duration_seconds: durationSeconds ?? null,
+        audio_url: audioUrl ?? null,
+      })
+      .eq("id", existingNoteId)
+      .eq("user_id", userId)
+      .select("id")
+      .single();
+
+    if (updateError || !updatedRow) {
+      throw new SaveNoteError(
+        updateError?.message ?? "Could not save this note.",
+      );
+    }
+
+    noteId = updatedRow.id as string;
+  } else {
+    const { data: noteRow, error: noteError } = await supabase
+      .from("notes")
+      .insert({
+        user_id: userId,
+        title: finalizedNote.title ?? "Untitled note",
+        duration_seconds: durationSeconds ?? null,
+        audio_url: audioUrl ?? null,
+        folder_id: folderId ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (noteError || !noteRow) {
+      throw new SaveNoteError(
+        noteError?.message ?? "Could not save this note.",
+      );
+    }
+
+    noteId = noteRow.id as string;
   }
 
-  const noteId = noteRow.id as string;
   const warnings: string[] = [];
 
-  const blockRows = buildBlockRows({ transcript, blocks, finalizedNote, noteId });
+  const drafts = await formatTranscriptToBlocks({ transcript, blocks, finalizedNote });
+  const blockRows = drafts.map((draft) => draftToRow(draft, noteId));
 
   if (blockRows.length > 0) {
     const { error: blocksError } = await supabase
@@ -89,77 +119,65 @@ export async function saveFinalizedNote(
     }
   }
 
-  return { noteId, warnings };
-}
-
-function buildBlockRows({
-  transcript,
-  blocks,
-  finalizedNote,
-  noteId,
-}: {
-  transcript: string;
-  blocks: StructuredBlock[];
-  finalizedNote: FinalizedNote;
-  noteId: string;
-}) {
-  const rows: {
-    note_id: string;
-    type: string;
-    content: Record<string, unknown>;
-    order: number;
-    timestamp_start: number | null;
-    timestamp_end: number | null;
-  }[] = [];
-  let order = 0;
-
-  const push = (
-    type: string,
-    content: Record<string, unknown>,
-    timestampStart: number | null = null,
-    timestampEnd: number | null = null,
-  ) => {
-    rows.push({
-      note_id: noteId,
-      type,
-      content,
-      order: order++,
-      timestamp_start: timestampStart,
-      timestamp_end: timestampEnd,
-    });
-  };
-
-  if (transcript.trim()) {
-    push("transcript", { text: transcript });
-  }
-
-  if (finalizedNote.summary) {
-    push("summary", { text: finalizedNote.summary });
-  }
-
-  if (finalizedNote.todos.length > 0) {
-    push("todo", {
-      items: finalizedNote.todos.map((todo) => ({
-        text: todo.text,
-        done: todo.done,
-        trigger: todo.trigger ?? null,
-      })),
-    });
-  }
-
-  for (const block of blocks) {
-    if (block.kind === "latex") {
-      push("formula", { source: block.source });
-    } else if (block.kind === "mermaid") {
-      push("diagram", { source: block.source });
-    } else if (block.kind === "chart") {
-      push("chart", { title: block.title ?? null, points: block.points });
+  if (finalizedNote.subject && finalizedNote.subject.trim()) {
+    try {
+      const subjectId = await resolveSubjectId(supabase, userId, finalizedNote.subject.trim());
+      const { error: subjectError } = await supabase
+        .from("notes")
+        .update({ subject_id: subjectId })
+        .eq("id", noteId);
+      if (subjectError) throw new Error(subjectError.message);
+    } catch {
+      warnings.push("This note's subject couldn't be saved.");
     }
   }
 
-  if (finalizedNote.flashcards && finalizedNote.flashcards.length > 0) {
-    push("flashcard", { cards: finalizedNote.flashcards });
-  }
+  return { noteId, warnings };
+}
 
-  return rows;
+/**
+ * Finds the user's existing subject row for this label, or creates one.
+ * Two round trips (select, then insert-on-miss) rather than a single
+ * upsert: the unique `(user_id, label)` index still guards against a
+ * race inserting a duplicate, but a plain select-then-insert keeps the
+ * happy path (label already exists) a single read, matching how this
+ * file already treats tags/blocks as separate, independently-failable
+ * writes rather than one large transaction.
+ */
+async function resolveSubjectId(
+  supabase: SupabaseClient,
+  userId: string,
+  label: string,
+): Promise<string> {
+  const { data: existing, error: selectError } = await supabase
+    .from("subjects")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("label", label)
+    .maybeSingle();
+
+  if (selectError) throw new Error(selectError.message);
+  if (existing) return (existing as { id: string }).id;
+
+  const { data: created, error: insertError } = await supabase
+    .from("subjects")
+    .insert({ user_id: userId, label })
+    .select("id")
+    .single();
+
+  if (insertError || !created) {
+    throw new Error(insertError?.message ?? "Could not create subject.");
+  }
+  return (created as { id: string }).id;
+}
+
+function draftToRow(draft: NoteBlockDraft, noteId: string) {
+  return {
+    note_id: noteId,
+    type: draft.type,
+    content: draft.content as Record<string, unknown>,
+    order: draft.order,
+    timestamp_start: draft.timestampStart,
+    timestamp_end: draft.timestampEnd,
+  };
 }

@@ -19,7 +19,6 @@ const NOTE: NoteDetail = {
   durationSeconds: 125,
   audioUrl: null,
   folderId: null,
-  tags: ["math"],
   blocks: [
     {
       id: "b1",
@@ -50,7 +49,6 @@ describe("NoteEditor", () => {
 
     expect(screen.getByText(/a derivative is a rate of change/i)).toBeInTheDocument();
     expect(screen.getByText("Review the tangent line")).toBeInTheDocument();
-    expect(screen.getByText("math")).toBeInTheDocument();
   });
 
   it("lets the user click a block to edit it, then saves on blur", async () => {

@@ -96,6 +96,46 @@ export const generateTagsStub: Generator<string[]> = async (input) => {
     .map(([, entry]) => mostCommon(entry.forms));
 };
 
+/**
+ * Picks the single dominant topic word (by stemmed frequency, same
+ * extraction `generateTagsStub` uses) and, if it case-insensitively
+ * matches — or is a substring of — one of the caller's existing subject
+ * labels, reuses that label verbatim. Otherwise proposes the dominant
+ * word, capitalized, as a new subject. This mirrors the LLM version's
+ * reuse-first contract (src/lib/finalize/llm.ts) at extractive-stub
+ * fidelity.
+ */
+export const generateSubjectStub: Generator<string> = async (input) => {
+  const existing = input.existingSubjects ?? [];
+  const stems = new Map<string, { count: number; forms: Map<string, number> }>();
+
+  for (const word of input.transcript.toLowerCase().match(/\p{L}[\p{L}\p{N}'-]{3,}/gu) ?? []) {
+    if (STOPWORDS.has(word)) continue;
+    const key = stemWord(word);
+    const entry = stems.get(key) ?? { count: 0, forms: new Map() };
+    entry.count += 1;
+    entry.forms.set(word, (entry.forms.get(word) ?? 0) + 1);
+    stems.set(key, entry);
+  }
+
+  const ranked = [...stems.entries()].sort(
+    (a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]),
+  );
+  if (ranked.length === 0) return existing[0] ?? "General";
+
+  const dominant = mostCommon(ranked[0][1].forms);
+
+  const reuse = existing.find(
+    (label) =>
+      label.toLowerCase() === dominant.toLowerCase() ||
+      label.toLowerCase().includes(dominant.toLowerCase()) ||
+      dominant.toLowerCase().includes(label.toLowerCase()),
+  );
+  if (reuse) return reuse;
+
+  return dominant.charAt(0).toUpperCase() + dominant.slice(1);
+};
+
 function mostCommon(forms: Map<string, number>): string {
   return [...forms.entries()].sort(
     (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Folder, NoteSummary } from "@/lib/notes/queries";
-import { AppHeader } from "@/components/app-header";
+import { useRouter } from "next/navigation";
+import type { Folder, NoteSummary, SubjectOption } from "@/lib/notes/queries";
+import { requestCreateDraftNote } from "@/lib/notes/client";
+import { FilterBar, type FilterState } from "./filter-bar";
 import {
   IconMic,
-  IconPlus,
   IconSearch,
   IconTrash,
   IconX,
@@ -14,10 +15,13 @@ import {
 export interface NotesGalleryProps {
   initialNotes: NoteSummary[];
   folders: Folder[];
+  subjects: SubjectOption[];
+  filters: FilterState;
   /** Injectable so tests can swap the search/filter transport. */
   fetchNotes?: (params: {
     folderId: string | null;
     search: string;
+    filters: FilterState;
   }) => Promise<NoteSummary[]>;
   onCreateFolder?: (name: string) => Promise<Folder>;
   /** Deletes a note server-side; resolves once the note is gone. */
@@ -32,10 +36,15 @@ const DELETE_ARM_TIMEOUT_MS = 4000;
 async function defaultFetchNotes(params: {
   folderId: string | null;
   search: string;
+  filters: FilterState;
 }): Promise<NoteSummary[]> {
   const query = new URLSearchParams();
   if (params.folderId) query.set("folderId", params.folderId);
   if (params.search) query.set("q", params.search);
+  if (params.filters.subjectId) query.set("subject", params.filters.subjectId);
+  if (params.filters.durationBucket) query.set("duration", params.filters.durationBucket);
+  if (params.filters.recentlyEdited) query.set("edited", "1");
+  if (params.filters.unreadOnly) query.set("unread", "1");
 
   const response = await fetch(`/api/notes/search?${query.toString()}`);
   if (!response.ok) throw new Error("Could not load notes.");
@@ -84,7 +93,7 @@ function NotesSkeleton() {
       {Array.from({ length: 6 }, (_, i) => (
         <li
           key={i}
-          className="h-44 rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
+          className="h-44 rounded-2xl border border-border-default bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
         >
           <div className="h-5 w-2/3 animate-pulse rounded-full bg-stone-100" />
           <div className="mt-5 space-y-2.5">
@@ -130,7 +139,7 @@ function NoteCard({
     <li className="group/card relative">
       <a
         href={`/notes/${note.id}`}
-        className="group flex h-full flex-col rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-200 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_12px_28px_-12px_rgba(63,83,59,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600 active:scale-[0.99]"
+        className="group flex h-full flex-col rounded-2xl border border-border-default bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-200 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_12px_28px_-12px_rgba(63,83,59,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600 active:scale-[0.99]"
       >
         <div className="flex items-start justify-between gap-3">
           <p className="font-serif text-lg leading-snug text-stone-900">
@@ -143,23 +152,9 @@ function NoteCard({
             {note.snippet}
           </p>
         )}
-        <div className="mt-4 flex items-end justify-between gap-3">
-          <p className="tnum text-xs text-stone-400">
-            {formatDate(note.createdAt)}
-          </p>
-          {note.tags.length > 0 && (
-            <ul className="flex flex-wrap justify-end gap-1.5">
-              {note.tags.slice(0, 3).map((tag) => (
-                <li
-                  key={tag}
-                  className="rounded-full bg-sage-100 px-2.5 py-0.5 text-[11px] text-sage-800 transition-colors duration-200 ease-out group-hover:bg-sage-200"
-                >
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <p className="tnum mt-4 text-xs text-stone-400">
+          {formatDate(note.createdAt)}
+        </p>
       </a>
 
       {onDelete && (
@@ -210,29 +205,50 @@ function NoteCard({
 export function NotesGallery({
   initialNotes,
   folders,
+  subjects,
+  filters: initialFilters,
   fetchNotes = defaultFetchNotes,
   onCreateFolder,
   deleteNote,
 }: NotesGalleryProps) {
   const [notes, setNotes] = useState(initialNotes);
-  const [folderId, setFolderId] = useState<string | null>(null);
+  const [folderId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [creatingFolder, setCreatingFolder] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [folderList, setFolderList] = useState(folders);
+  const [folderList] = useState(folders);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
+  const [isClearing, setIsClearing] = useState(false);
+  const [clearingText, setClearingText] = useState("");
+  const [creatingNote, setCreatingNote] = useState(false);
+  const router = useRouter();
+
+  const handleNewNote = useCallback(async () => {
+    if (creatingNote) return;
+    setCreatingNote(true);
+    try {
+      const { noteId } = await requestCreateDraftNote();
+      router.push(`/notes/${noteId}?record=1`);
+    } catch {
+      setCreatingNote(false);
+    }
+  }, [creatingNote, router]);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const placeholderRef = useRef<HTMLDivElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
 
   // The server already delivered the first page; don't refetch (and flash
   // a loading state) on mount. Only search/folder changes trigger fetches.
   const skipInitialFetch = useRef(true);
 
   const runFetch = useCallback(
-    (nextFolderId: string | null, nextSearch: string) => {
+    (nextFolderId: string | null, nextSearch: string, nextFilters: FilterState) => {
       setIsLoading(true);
-      fetchNotes({ folderId: nextFolderId, search: nextSearch })
+      fetchNotes({ folderId: nextFolderId, search: nextSearch, filters: nextFilters })
         .then((result) => {
           setNotes(result);
           setLoadError(false);
@@ -253,25 +269,22 @@ export function NotesGallery({
       return;
     }
     const handle = setTimeout(() => {
-      runFetch(folderId, search);
+      runFetch(folderId, search, filters);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, folderId]);
+  }, [search, folderId, filters]);
+
+  const hasActiveFilters =
+    filters.subjectId !== null ||
+    filters.durationBucket !== null ||
+    filters.recentlyEdited ||
+    filters.unreadOnly;
 
   const activeFolderName = useMemo(
     () => folderList.find((f) => f.id === folderId)?.name ?? null,
     [folderList, folderId],
   );
-
-  const handleCreateFolder = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!onCreateFolder || !newFolderName.trim()) return;
-    const folder = await onCreateFolder(newFolderName.trim());
-    setFolderList((prev) => [...prev, folder]);
-    setNewFolderName("");
-    setCreatingFolder(false);
-  };
 
   // Optimistic removal: the card disappears immediately, and a server
   // rejection puts it back rather than leaving the user to wonder whether
@@ -293,115 +306,120 @@ export function NotesGallery({
     [deleteNote, notes],
   );
 
+  // Fly-out + per-word streak dissolve on clear, per transitions-dev's
+  // "input clear with dissolve". Per-frame JS is required: the streak's
+  // rise/peak/fall envelope can't be expressed as a static @keyframe.
+  const handleClearSearch = useCallback(() => {
+    const input = searchInputRef.current;
+    const mirror = mirrorRef.current;
+    const placeholder = placeholderRef.current;
+    const glow = glowRef.current;
+    if (!input || !mirror || !placeholder || !glow || isClearing || !search) return;
+
+    const text = search;
+    const keepFocus = document.activeElement === input;
+    const root = document.documentElement;
+    const rootStyle = getComputedStyle(root);
+    const num = (name: string, fallback: number) => {
+      const v = parseFloat(rootStyle.getPropertyValue(name));
+      return Number.isFinite(v) ? v : fallback;
+    };
+
+    const total = num("--clear-dur", 1000);
+    const outDur = num("--clear-out-dur", 400);
+    const inDur = num("--clear-in-dur", 400);
+    const outFly = num("--clear-out-fly", 12);
+    const inFly = num("--clear-in-fly", 12);
+    const blur = num("--clear-blur", 2);
+    const delay = num("--glow-delay", 50);
+    const peakAt = num("--glow-peak-at", 0.15);
+    const gOp = num("--glow-opacity", 0.42);
+    const easeOut = bezier(rootStyle.getPropertyValue("--clear-out-ease"));
+    const easeIn = bezier(rootStyle.getPropertyValue("--clear-in-ease"));
+
+    // Build the per-word radial-gradient streak stack up front, before the
+    // value clears, so it aligns with where each word sat in the field.
+    const canvas = document.createElement("canvas").getContext("2d");
+    let glowBackground = "";
+    if (canvas) {
+      canvas.font = getComputedStyle(input).font;
+      const isDark = root.getAttribute("data-theme") === "dark";
+      const rgb = isDark ? "255,255,255" : "0,0,0";
+      const w = input.parentElement?.clientWidth || 280;
+      const padLeft = parseFloat(getComputedStyle(input).paddingLeft) || 12;
+      const spread = num("--glow-spread", 1.5);
+      const layers: string[] = [];
+      let x = 0;
+      text.split(/(\s+)/).forEach((seg) => {
+        const segW = canvas.measureText(seg).width;
+        if (seg.trim()) {
+          const cx = padLeft + x + segW / 2;
+          const hw = Math.max(segW * 0.45, 8) * spread;
+          (
+            [
+              [0, 0.8, 7, 0.22],
+              [hw * 0.45, 0.55, 8, 0.18],
+              [-hw * 0.4, 0.65, 6, 0.16],
+              [hw * 0.15, 0.9, 5, 0.14],
+            ] as const
+          ).forEach(([dx, rwm, rh, a]) => {
+            const lx = (((cx + dx) / w) * 100).toFixed(2);
+            layers.push(
+              `radial-gradient(ellipse ${Math.max(hw * rwm, 2).toFixed(1)}px ${rh}px at ${lx}% 100%, rgba(${rgb},${a}), transparent)`,
+            );
+          });
+        }
+        x += segW;
+      });
+      glowBackground = layers.join(", ");
+    }
+
+    setClearingText(text);
+    setIsClearing(true);
+    setSearch("");
+    glow.style.background = glowBackground;
+    glow.style.opacity = "0";
+    placeholder.style.transform = `translateY(-${inFly}px)`;
+    placeholder.style.opacity = "0.9";
+    placeholder.style.filter = `blur(${blur}px)`;
+
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const el = now - t0;
+      const eo = easeOut(Math.min(1, el / outDur));
+      mirror.style.transform = `translateY(${(eo * outFly).toFixed(1)}px)`;
+      mirror.style.opacity = (1 - eo).toFixed(3);
+      mirror.style.filter = `blur(${(eo * blur).toFixed(1)}px)`;
+
+      const ei = easeIn(Math.min(1, el / inDur));
+      placeholder.style.transform = `translateY(${(-inFly + ei * inFly).toFixed(1)}px)`;
+      placeholder.style.opacity = (0.9 + ei * 0.1).toFixed(3);
+      placeholder.style.filter = `blur(${(blur - ei * blur).toFixed(1)}px)`;
+
+      let g = 0;
+      if (el > delay) {
+        const gp = Math.min(1, (el - delay) / Math.max(1, total - delay));
+        g = gp < peakAt ? gp / peakAt : 1 - (gp - peakAt) / (1 - peakAt);
+      }
+      glow.style.opacity = (g * gOp).toFixed(3);
+
+      if (el < total) {
+        requestAnimationFrame(tick);
+      } else {
+        setIsClearing(false);
+        setClearingText("");
+        [mirror, placeholder].forEach((node) => (node.style.cssText = ""));
+        glow.style.opacity = "0";
+        glow.style.background = "";
+        if (keepFocus) requestAnimationFrame(() => input.focus({ preventScroll: true }));
+      }
+    };
+    requestAnimationFrame(tick);
+  }, [search, isClearing]);
+
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
-      <AppHeader />
-
-      {/* Mobile: folders in a compact select; desktop: sidebar. */}
-      {folderList.length > 0 && (
-        <div className="mt-6 sm:hidden">
-          <label htmlFor="folder-select" className="sr-only">
-            Folders
-          </label>
-          <select
-            id="folder-select"
-            value={folderId ?? ""}
-            onChange={(e) => setFolderId(e.target.value || null)}
-            className="w-full max-w-56 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-sm text-stone-700 shadow-sm transition-colors duration-200 ease-out focus:border-sage-400 focus:outline-none"
-          >
-            <option value="">All notes</option>
-            {folderList.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      <div className="mt-8 flex gap-10">
-        <aside className="hidden w-52 shrink-0 sm:block" aria-label="Folders">
-          <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
-            Folders
-          </h2>
-          <ul className="mt-4 space-y-1">
-            <li>
-              <button
-                type="button"
-                onClick={() => setFolderId(null)}
-                aria-current={folderId === null}
-                className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-200 ease-out ${
-                  folderId === null
-                    ? "bg-sage-100 font-medium text-sage-900"
-                    : "text-stone-600 hover:bg-stone-100"
-                }`}
-              >
-                All notes
-              </button>
-            </li>
-            {folderList.map((folder) => (
-              <li key={folder.id}>
-                <button
-                  type="button"
-                  onClick={() => setFolderId(folder.id)}
-                  aria-current={folderId === folder.id}
-                  className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors duration-200 ease-out ${
-                    folderId === folder.id
-                      ? "bg-sage-100 font-medium text-sage-900"
-                      : "text-stone-600 hover:bg-stone-100"
-                  }`}
-                >
-                  {folder.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {onCreateFolder && (
-            <div className="mt-4">
-              {creatingFolder ? (
-                <form onSubmit={handleCreateFolder} className="folia-fade space-y-2">
-                  <label htmlFor="new-folder-name" className="sr-only">
-                    Folder name
-                  </label>
-                  <input
-                    id="new-folder-name"
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    placeholder="Folder name"
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1 text-sm transition-colors duration-200 ease-out focus:border-sage-400 focus:outline-none"
-                    autoFocus
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-sage-600 px-2 py-1 text-xs font-medium text-white transition-colors duration-200 ease-out hover:bg-sage-700 active:scale-[0.98]"
-                    >
-                      Create
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCreatingFolder(false)}
-                      className="rounded text-xs text-stone-500 transition-colors duration-200 ease-out hover:text-stone-700"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setCreatingFolder(true)}
-                  className="group inline-flex items-center gap-1.5 rounded text-sm text-sage-700 transition-colors duration-200 ease-out hover:text-sage-900"
-                >
-                  <IconPlus className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:rotate-90" />
-                  New folder
-                </button>
-              )}
-            </div>
-          )}
-        </aside>
-
+    <div className="mx-auto w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
+      <div className="mt-8">
         <div className="min-w-0 flex-1" aria-busy={isLoading}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -414,46 +432,73 @@ export function NotesGallery({
                   : `${notes.length} note${notes.length === 1 ? "" : "s"}`}
               </p>
             </div>
-            <a
-              href="/record"
-              className="group inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.1),0_6px_16px_-8px_rgba(63,83,59,0.5)] transition-all duration-200 ease-out hover:bg-sage-800 hover:shadow-[0_1px_2px_rgba(28,25,23,0.1),0_8px_20px_-8px_rgba(63,83,59,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98]"
+            <button
+              type="button"
+              onClick={handleNewNote}
+              disabled={creatingNote}
+              className="group inline-flex items-center gap-2 rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.1),0_6px_16px_-8px_rgba(63,83,59,0.5)] transition-all duration-200 ease-out hover:bg-sage-800 hover:shadow-[0_1px_2px_rgba(28,25,23,0.1),0_8px_20px_-8px_rgba(63,83,59,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 active:scale-[0.98] disabled:opacity-60"
             >
               <IconMic className="h-3.5 w-3.5" />
               New note
-            </a>
+            </button>
           </div>
 
-          <div className="relative mt-6 max-w-md">
+          <div
+            className={`t-clear relative mt-6 max-w-md ${search || isClearing ? "has-value" : ""} ${isClearing ? "is-clearing" : ""}`}
+          >
             <label htmlFor="notes-search" className="sr-only">
               Search notes
             </label>
             {isLoading ? (
               <span
                 aria-hidden
-                className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-stone-200 border-t-sage-600"
+                className="pointer-events-none absolute top-1/2 left-4 z-10 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-stone-200 border-t-sage-600"
               />
             ) : (
-              <IconSearch className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <IconSearch className="pointer-events-none absolute top-1/2 left-4 z-10 h-4 w-4 -translate-y-1/2 text-stone-400" />
             )}
             <input
+              ref={searchInputRef}
               id="notes-search"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search your notes…"
-              className="w-full rounded-full border border-stone-200 bg-white py-2 pr-10 pl-10 text-sm text-stone-800 shadow-sm transition-colors duration-200 ease-out placeholder:text-stone-400 focus:border-sage-400 focus:outline-none"
+              className="w-full rounded-full border border-border-default bg-white py-2 pr-10 pl-10 text-sm text-stone-800 shadow-sm transition-colors duration-200 ease-out placeholder:text-stone-400 focus:border-sage-400 focus:outline-none"
             />
-            {search && (
+            <div
+              ref={mirrorRef}
+              aria-hidden
+              className="t-clear-mirror pr-10 pl-10 text-sm text-stone-800"
+            >
+              {isClearing ? clearingText : search}
+            </div>
+            <div
+              ref={placeholderRef}
+              aria-hidden
+              className="t-clear-placeholder pr-10 pl-10 text-sm text-stone-400"
+            >
+              Search your notes…
+            </div>
+            <div ref={glowRef} aria-hidden className="t-clear-glow rounded-full" />
+            {(search || isClearing) && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={handleClearSearch}
                 aria-label="Clear search"
-                className="absolute top-1/2 right-3 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-full text-stone-400 transition-colors duration-200 ease-out hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
+                className="t-clear-btn absolute top-1/2 right-3 z-10 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-full text-stone-400 transition-colors duration-200 ease-out hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600"
               >
                 <IconX className="h-3 w-3" />
               </button>
             )}
           </div>
+
+          <FilterBar
+            subjects={subjects}
+            filters={filters}
+            onFiltersChange={setFilters}
+          />
+
           {isLoading && (
             <p role="status" className="sr-only">
               Searching your notes…
@@ -470,7 +515,7 @@ export function NotesGallery({
               </p>
               <button
                 type="button"
-                onClick={() => runFetch(folderId, search)}
+                onClick={() => runFetch(folderId, search, filters)}
                 className="mt-4 rounded-full border border-stone-300 px-4 py-1.5 text-xs font-medium text-stone-700 transition-colors duration-200 ease-out hover:border-sage-400 hover:text-sage-800 active:scale-[0.98]"
               >
                 Try again
@@ -482,7 +527,10 @@ export function NotesGallery({
             <EmptyState
               hasSearch={Boolean(search.trim())}
               hasFolder={Boolean(folderId)}
+              hasFilters={hasActiveFilters}
               onClearSearch={() => setSearch("")}
+              onNewNote={handleNewNote}
+              creatingNote={creatingNote}
             />
           ) : (
             <ul
@@ -515,23 +563,67 @@ function formatDate(value: string) {
   });
 }
 
+/** Minimal cubic-bezier(x1,y1,x2,y2) sampler so JS easing matches CSS. */
+function bezier(str: string): (t: number) => number {
+  const m = str.match(/cubic-bezier\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)/);
+  if (!m) return (t) => t;
+  const [x1, y1, x2, y2] = m.slice(1).map(Number);
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  return (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let s = t;
+    for (let i = 0; i < 8; i++) {
+      const dx = ((ax * s + bx) * s + cx) * s - t;
+      const d = (3 * ax * s + 2 * bx) * s + cx;
+      if (Math.abs(dx) < 1e-6 || d === 0) break;
+      s -= dx / d;
+    }
+    return ((ay * s + by) * s + cy) * s;
+  };
+}
+
 function EmptyState({
   hasSearch,
   hasFolder,
+  hasFilters,
   onClearSearch,
+  onNewNote,
+  creatingNote,
 }: {
   hasSearch: boolean;
   hasFolder: boolean;
+  hasFilters: boolean;
   onClearSearch: () => void;
+  onNewNote: () => void;
+  creatingNote: boolean;
 }) {
+  const staggerRef = useRef<HTMLDivElement>(null);
+
+  // Replay the staggered reveal whenever the branch (and thus the message)
+  // changes — remove, reflow, re-add is what guarantees the transition
+  // replays instead of no-op'ing because the class was already present.
+  useEffect(() => {
+    const el = staggerRef.current;
+    if (!el) return;
+    el.classList.remove("is-shown");
+    void el.offsetHeight;
+    el.classList.add("is-shown");
+  }, [hasSearch, hasFilters, hasFolder]);
+
   if (hasSearch) {
     return (
-      <div className="folia-pop mt-16 text-center">
-        <p className="font-serif text-xl italic text-stone-400">
+      <div ref={staggerRef} className="t-stagger mt-16 text-center">
+        <p className="t-stagger-line t-stagger-line--1 font-serif text-xl italic text-stone-400">
           No notes match that search.
         </p>
-        <p className="mt-2 text-sm text-stone-500">
-          Try a different word, or check another folder.
+        <p className="t-stagger-line t-stagger-line--2 mt-2 text-sm text-stone-500">
+          Try a different word, or clear your filters.
         </p>
         <button
           type="button"
@@ -544,10 +636,20 @@ function EmptyState({
     );
   }
 
+  if (hasFilters) {
+    return (
+      <div ref={staggerRef} className="t-stagger mt-16 text-center">
+        <p className="t-stagger-line t-stagger-line--1 font-serif text-xl italic text-stone-400">
+          No notes match the selected filters.
+        </p>
+      </div>
+    );
+  }
+
   if (hasFolder) {
     return (
-      <div className="folia-pop mt-16 text-center">
-        <p className="font-serif text-xl italic text-stone-400">
+      <div ref={staggerRef} className="t-stagger mt-16 text-center">
+        <p className="t-stagger-line t-stagger-line--1 font-serif text-xl italic text-stone-400">
           Nothing in this folder yet.
         </p>
       </div>
@@ -555,16 +657,18 @@ function EmptyState({
   }
 
   return (
-    <div className="folia-pop mt-16 text-center">
-      <p className="font-serif text-2xl italic text-stone-400">
+    <div ref={staggerRef} className="t-stagger mt-16 text-center">
+      <p className="t-stagger-line t-stagger-line--1 font-serif text-2xl italic text-stone-400">
         No notes yet — hit record.
       </p>
-      <a
-        href="/record"
-        className="mt-4 inline-block rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.08)] transition-all duration-200 ease-out hover:bg-sage-800 active:scale-[0.98]"
+      <button
+        type="button"
+        onClick={onNewNote}
+        disabled={creatingNote}
+        className="mt-4 inline-block rounded-full bg-sage-700 px-5 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(28,25,23,0.08)] transition-all duration-200 ease-out hover:bg-sage-800 active:scale-[0.98] disabled:opacity-60"
       >
         Record your first note
-      </a>
+      </button>
     </div>
   );
 }

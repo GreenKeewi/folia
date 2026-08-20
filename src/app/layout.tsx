@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Instrument_Serif, Lora } from "next/font/google";
 import "./globals.css";
 import { metadataSiteUrl } from "@/lib/auth/routes";
+import { HashSessionHandler } from "@/components/auth/hash-session-handler";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -71,7 +72,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} ${instrumentSerif.variable} ${lora.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <HashSessionHandler />
+        {children}
+      </body>
     </html>
   );
 }

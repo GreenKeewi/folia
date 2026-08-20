@@ -21,10 +21,18 @@ export type { Folder, NoteBlock, NoteBlockRow, NoteDetail, NoteSummary };
 
 const BLOCK_COLUMNS = "id, type, content, order, timestamp_start, timestamp_end";
 
+export type DurationBucket = "short" | "medium" | "long";
+
 export interface ListNotesOptions {
   folderId?: string | null;
   search?: string | null;
+  subjectId?: string | null;
+  durationBucket?: DurationBucket | null;
+  recentlyEdited?: boolean | null;
+  unreadOnly?: boolean | null;
 }
+
+const RECENTLY_EDITED_WINDOW_DAYS = 7;
 
 /**
  * Loads the gallery's notes, optionally filtered by folder and/or a full-text
@@ -38,7 +46,7 @@ export interface ListNotesOptions {
  */
 export async function listNotes(
   supabase: SupabaseClient,
-  { folderId, search }: ListNotesOptions = {},
+  { folderId, search, subjectId, durationBucket, recentlyEdited, unreadOnly }: ListNotesOptions = {},
 ): Promise<NoteSummary[]> {
   const term = toTsQuery(search ?? "");
 
@@ -48,13 +56,29 @@ export async function listNotes(
     if (matchingIds.length === 0) return [];
   }
 
+  let durationRange: { min: number | null; max: number | null } | null = null;
+  if (durationBucket) {
+    durationRange = await durationBucketRange(supabase, durationBucket);
+  }
+
   let query = supabase
     .from("notes")
-    .select("id, title, created_at, duration_seconds, folder_id, tags(label)")
+    .select("id, title, created_at, duration_seconds, folder_id")
     .order("created_at", { ascending: false });
 
   if (folderId) query = query.eq("folder_id", folderId);
   if (matchingIds) query = query.in("id", matchingIds);
+  if (subjectId) query = query.eq("subject_id", subjectId);
+  if (recentlyEdited) {
+    const since = new Date();
+    since.setDate(since.getDate() - RECENTLY_EDITED_WINDOW_DAYS);
+    query = query.gte("updated_at", since.toISOString());
+  }
+  if (unreadOnly) query = query.is("opened_at", null);
+  if (durationRange) {
+    if (durationRange.min !== null) query = query.gt("duration_seconds", durationRange.min);
+    if (durationRange.max !== null) query = query.lte("duration_seconds", durationRange.max);
+  }
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -72,7 +96,6 @@ export async function listNotes(
     createdAt: row.created_at,
     durationSeconds: row.duration_seconds,
     folderId: row.folder_id,
-    tags: (row.tags ?? []).map((tag) => tag.label),
   }));
 }
 
@@ -152,6 +175,95 @@ export async function listFolders(
   return ((data ?? []) as RawFolder[]).map(toFolder);
 }
 
+/**
+ * Computes the (min, max] duration bounds for one of the three terciles
+ * over the user's full set of timed notes — not the currently-filtered
+ * subset, so the buckets reflect the user's overall recording habits
+ * regardless of which other filters are active. Notes with a null
+ * duration are excluded from the percentile calculation entirely (they
+ * can't be bucketed).
+ */
+async function durationBucketRange(
+  supabase: SupabaseClient,
+  bucket: DurationBucket,
+): Promise<{ min: number | null; max: number | null }> {
+  const { data, error } = await supabase
+    .from("notes")
+    .select("duration_seconds")
+    .not("duration_seconds", "is", null);
+
+  if (error) throw new Error(error.message);
+
+  const durations = ((data ?? []) as { duration_seconds: number }[])
+    .map((row) => row.duration_seconds)
+    .sort((a, b) => a - b);
+
+  if (durations.length === 0) return { min: null, max: null };
+
+  const p33 = percentile(durations, 1 / 3);
+  const p67 = percentile(durations, 2 / 3);
+
+  if (bucket === "short") return { min: null, max: p33 };
+  if (bucket === "medium") return { min: p33, max: p67 };
+  return { min: p67, max: null };
+}
+
+/** Linear-interpolation percentile over an already-sorted array. */
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 1) return sorted[0];
+  const index = p * (sorted.length - 1);
+  const lower = Math.floor(index);
+  const upper = Math.ceil(index);
+  if (lower === upper) return sorted[lower];
+  const weight = index - lower;
+  return sorted[lower] * (1 - weight) + sorted[upper] * weight;
+}
+
+/**
+ * Marks a note as opened, once. Guarded by reading `opened_at` first so
+ * repeat views of the same note don't keep rewriting the column — unlike
+ * `updated_at`, this is not trigger-maintained, because it must only be
+ * set the first time, not on every note mutation.
+ */
+export async function markNoteOpened(
+  supabase: SupabaseClient,
+  noteId: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("notes")
+    .select("opened_at")
+    .eq("id", noteId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data || (data as { opened_at: string | null }).opened_at) return;
+
+  const { error: updateError } = await supabase
+    .from("notes")
+    .update({ opened_at: new Date().toISOString() })
+    .eq("id", noteId);
+
+  if (updateError) throw new Error(updateError.message);
+}
+
+export interface SubjectOption {
+  id: string;
+  label: string;
+}
+
+/** The filter bar's Subject options: every subject the user's notes have been classified into. */
+export async function listSubjectLabels(
+  supabase: SupabaseClient,
+): Promise<SubjectOption[]> {
+  const { data, error } = await supabase
+    .from("subjects")
+    .select("id, label")
+    .order("label", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SubjectOption[];
+}
+
 export async function createFolder(
   supabase: SupabaseClient,
   { userId, name, color }: { userId: string; name: string; color?: string | null },
@@ -169,11 +281,40 @@ export async function createFolder(
   return toFolder(data as RawFolder);
 }
 
+/**
+ * Inserts an empty note row up front, before recording starts, so "New note"
+ * can navigate straight into `/notes/[noteId]` in recording mode. The final
+ * save (`saveFinalizedNote`) fills this row in via UPDATE once recording
+ * finishes.
+ */
+export async function createDraftNote(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<{ id: string }> {
+  const { data, error } = await supabase
+    .from("notes")
+    .insert({
+      user_id: userId,
+      title: null,
+      duration_seconds: null,
+      audio_url: null,
+      folder_id: null,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not create that note.");
+  }
+
+  return { id: (data as { id: string }).id };
+}
+
 export async function getNote(
   supabase: SupabaseClient,
   noteId: string,
 ): Promise<NoteDetail | null> {
-  const [note, blocks, tags] = await Promise.all([
+  const [note, blocks] = await Promise.all([
     supabase
       .from("notes")
       .select(
@@ -186,7 +327,6 @@ export async function getNote(
       .select(BLOCK_COLUMNS)
       .eq("note_id", noteId)
       .order("order", { ascending: true }),
-    supabase.from("tags").select("label").eq("note_id", noteId),
   ]);
 
   if (note.error) throw new Error(note.error.message);
@@ -203,7 +343,6 @@ export async function getNote(
     durationSeconds: row.duration_seconds,
     audioUrl: await mintRecordingAudioUrl(supabase, row.audio_url),
     folderId: row.folder_id,
-    tags: ((tags.data ?? []) as { label: string }[]).map((tag) => tag.label),
     blocks: ((blocks.data ?? []) as NoteBlockRow[]).map(toNoteBlock),
   };
 }
@@ -274,7 +413,6 @@ interface RawNoteSummary {
   created_at: string;
   duration_seconds: number | null;
   folder_id: string | null;
-  tags: { label: string }[] | null;
 }
 
 interface RawNoteDetail {

@@ -3,6 +3,7 @@ import {
   generateFlashcardsStub,
   generateStudyGuideStub,
   generateSummaryStub,
+  generateSubjectStub,
   generateTagsStub,
   generateTitleStub,
 } from "./generators";
@@ -93,5 +94,35 @@ describe("the other stubs produce plausible content", () => {
     });
 
     expect(cards[0].front).toBe("What is DNA?");
+  });
+});
+
+describe("generateSubjectStub", () => {
+  it("reuses an existing subject when the transcript's dominant topic matches one", async () => {
+    const result = await generateSubjectStub({
+      transcript:
+        "Today we're going to look at calculus. Calculus is the study of continuous change, and derivatives are central to calculus.",
+      existingSubjects: ["Calculus", "History"],
+    });
+    expect(result).toBe("Calculus");
+  });
+
+  it("proposes a new subject when nothing in the existing list fits", async () => {
+    const result = await generateSubjectStub({
+      transcript:
+        "Grocery list for the week: milk, eggs, bread, and coffee filters.",
+      existingSubjects: ["Calculus", "History"],
+    });
+    expect(result).not.toBe("Calculus");
+    expect(result).not.toBe("History");
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it("proposes a subject from the dominant topic when there is no existing vocabulary", async () => {
+    const result = await generateSubjectStub({
+      transcript: "The mitochondria is the powerhouse of the cell. Mitochondria produce ATP.",
+      existingSubjects: [],
+    });
+    expect(result.length).toBeGreaterThan(0);
   });
 });

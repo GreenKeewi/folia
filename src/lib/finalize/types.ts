@@ -20,6 +20,8 @@ export interface FinalizeInput {
   transcript: string;
   blocks?: StructuredBlock[];
   todos?: RawTodo[];
+  /** The user's existing subject vocabulary, so classification reuses a label instead of always minting a new one. */
+  existingSubjects?: string[];
 }
 
 export interface EducationalVerdict {
@@ -44,6 +46,7 @@ export type FinalizationArtifact =
   | "title"
   | "summary"
   | "tags"
+  | "subject"
   | "studyGuide"
   | "flashcards";
 
@@ -56,6 +59,7 @@ export interface FinalizedNote {
   title: string | null;
   summary: string | null;
   tags: string[] | null;
+  subject: string | null;
   todos: FinalizedTodo[];
   educational: EducationalVerdict;
   /** Null when the content is not educational, or when generation failed. */

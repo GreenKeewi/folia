@@ -2,9 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getCurrentUser = vi.fn();
 const finalizeNote = vi.fn();
+const listSubjectLabels = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   getCurrentUser: () => getCurrentUser(),
+  createServerSupabaseClient: async () => ({}),
+}));
+
+vi.mock("@/lib/notes/queries", () => ({
+  listSubjectLabels: (...args: unknown[]) => listSubjectLabels(...args),
 }));
 
 // The route sees a mockable `finalizeNote`; by default it runs the real
@@ -44,6 +50,16 @@ describe("POST /api/notes/finalize", () => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue({ id: "user-1" });
     finalizeNote.mockImplementation(realFinalizeNote);
+    listSubjectLabels.mockResolvedValue([{ id: "s-1", label: "Calculus" }]);
+  });
+
+  it("fetches existing subjects and passes them to finalizeNote", async () => {
+    await POST(postRequest({ transcript: LECTURE }));
+
+    expect(finalizeNote).toHaveBeenCalledWith(
+      expect.objectContaining({ existingSubjects: ["Calculus"] }),
+      expect.anything(),
+    );
   });
 
   it("returns the full artifact set for educational content", async () => {

@@ -13,6 +13,8 @@ import {
 } from "@/components/record/blocks";
 import { AppHeader } from "@/components/app-header";
 import { IconArrowLeft, IconPlay, IconTrash, IconX } from "@/components/icons";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { CheckCircle2 } from "lucide-react";
 
 export interface NoteEditorProps {
   note: NoteDetail;
@@ -50,6 +52,7 @@ export function NoteEditor({
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const { message: savedToast, token: savedToastToken, show: showSavedToast } = useSaveToast();
 
   useEffect(() => {
     if (!deleteArmed) return;
@@ -91,17 +94,18 @@ export function NoteEditor({
     setEditingTitle(false);
     try {
       await onUpdateTitle?.(next);
+      showSavedToast();
     } catch {
       setTitleError("Couldn't save the title. Try again.");
     }
   };
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
+    <main className="mx-auto w-full max-w-6xl px-6 pb-24 pt-6 sm:pt-10">
       <AppHeader />
 
-      <div className="mt-8 flex gap-10">
-        <div className="min-w-0 flex-1">
+      <div className="mt-8">
+        <div className="min-w-0">
           <Link
             href="/notes"
             className="group inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-stone-500 transition-colors duration-200 ease-out hover:text-sage-800"
@@ -170,19 +174,6 @@ export function NoteEditor({
           )}
         </div>
 
-        {note.tags.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {note.tags.map((tag) => (
-              <li
-                key={tag}
-                className="rounded-full bg-sage-100 px-3 py-1 text-xs text-sage-800"
-              >
-                {tag}
-              </li>
-            ))}
-          </ul>
-        )}
-
         <div className="mt-6">
           <AudioPlayer ref={audioRef} audioUrl={note.audioUrl} />
         </div>
@@ -195,26 +186,63 @@ export function NoteEditor({
               onSeek={seekTo}
               onSave={
                 onUpdateBlock
-                  ? (content) => onUpdateBlock(block.id, content)
+                  ? async (content) => {
+                      await onUpdateBlock(block.id, content);
+                      showSavedToast();
+                    }
                   : undefined
               }
             />
           ))}
         </div>
         </div>
-
-        <aside className="hidden w-64 shrink-0 lg:block" aria-label="Note assistant">
-          <div className="sticky top-10 rounded-2xl border border-stone-200/70 bg-canvas-raised p-4">
-            <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
-              Assistant
-            </h2>
-            <p className="mt-2 font-note text-sm leading-relaxed text-stone-500">
-              Ask Folia about this note — coming soon.
-            </p>
-          </div>
-        </aside>
       </div>
+
+      <SaveToast message={savedToast} token={savedToastToken} />
     </main>
+  );
+}
+
+/** How long the "Saved" toast stays visible before fading out. */
+const SAVE_TOAST_TIMEOUT_MS = 2200;
+
+/**
+ * Bumping `key` re-triggers the toast even if the message text is
+ * identical to the last one shown (e.g. two quick edits in a row).
+ */
+function useSaveToast() {
+  const [state, setState] = useState<{ message: string; key: number } | null>(null);
+
+  useEffect(() => {
+    if (!state) return;
+    const handle = setTimeout(() => setState(null), SAVE_TOAST_TIMEOUT_MS);
+    return () => clearTimeout(handle);
+  }, [state]);
+
+  return {
+    message: state?.message ?? null,
+    token: state?.key ?? 0,
+    show: (message = "Saved") =>
+      setState((prev) => ({ message, key: (prev?.key ?? 0) + 1 })),
+  };
+}
+
+function SaveToast({ message, token }: { message: string | null; token: number }) {
+  return (
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed bottom-6 right-6 z-50 w-full max-w-xs"
+    >
+      {message && (
+        <Alert
+          key={token}
+          className="animate-save-toast pointer-events-auto shadow-lg"
+        >
+          <CheckCircle2 className="text-sage-600" />
+          <AlertDescription className="text-stone-800">{message}</AlertDescription>
+        </Alert>
+      )}
+    </div>
   );
 }
 
@@ -309,7 +337,7 @@ function EditableBlock({
             <button
               type="button"
               onClick={() => onSeek(block.timestampStart)}
-              className="tnum group/timestamp mt-1 inline-flex shrink-0 items-center gap-1 rounded-full border border-stone-200 px-2.5 py-0.5 text-[11px] text-stone-500 transition-colors duration-150 ease-out hover:border-sage-400 hover:text-sage-700"
+              className="tnum group/timestamp mt-1 inline-flex shrink-0 items-center gap-1 rounded-full border border-border-default px-2.5 py-0.5 text-[11px] text-stone-500 transition-colors duration-150 ease-out hover:border-sage-400 hover:text-sage-700"
               aria-label={`Play from ${formatDuration(block.timestampStart)}`}
             >
               <IconPlay className="h-2.5 w-2.5 opacity-70 transition-opacity duration-150 group-hover/timestamp:opacity-100" />
@@ -369,7 +397,7 @@ function EditableBlock({
           {block.content.items.map((todo, index) => (
             <li
               key={`${todo.text}-${index}`}
-              className="flex items-start gap-3 rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
+              className="flex items-start gap-3 rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
             >
               <input
                 type="checkbox"
@@ -408,7 +436,7 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.formula}>
         {heading}
-        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+        <div className="mt-2 rounded-xl border border-border-default bg-canvas-raised p-4">
           <LatexRender html={renderKatex(block.content.source)} source={block.content.source} />
         </div>
       </section>
@@ -419,7 +447,7 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.diagram}>
         {heading}
-        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+        <div className="mt-2 rounded-xl border border-border-default bg-canvas-raised p-4">
           <MermaidRender source={block.content.source} />
         </div>
       </section>
@@ -430,7 +458,7 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.chart}>
         {heading}
-        <div className="mt-2 rounded-xl border border-stone-200/70 bg-canvas-raised p-4">
+        <div className="mt-2 rounded-xl border border-border-default bg-canvas-raised p-4">
           <ChartRender points={block.content.points} />
         </div>
       </section>
@@ -444,7 +472,7 @@ function EditableBlock({
         {block.content.cards.map((card) => (
           <div
             key={card.front}
-            className="rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
+            className="rounded-xl border border-border-default bg-canvas-raised px-4 py-3"
           >
             <dt className="font-note text-[15px] font-medium text-stone-900">
               {card.front}
@@ -470,6 +498,11 @@ function EditableText({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  // Tracks the last value we know is saved (or the server-given value), so
+  // the display doesn't snap back to the stale `value` prop after a commit —
+  // the parent's note data isn't re-fetched after every block save.
+  const [savedValue, setSavedValue] = useState(value);
+  const [error, setError] = useState<string | null>(null);
 
   if (!onSave) {
     return <p className={className}>{value}</p>;
@@ -477,22 +510,40 @@ function EditableText({
 
   if (!editing) {
     return (
-      <button
-        type="button"
-        onClick={() => {
-          setDraft(value);
-          setEditing(true);
-        }}
-        className={`${className} block w-full rounded-lg px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-sage-50`}
-      >
-        {value}
-      </button>
+      <div>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(savedValue);
+            setError(null);
+            setEditing(true);
+          }}
+          className={`${className} block w-full rounded-lg px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-sage-50`}
+        >
+          {savedValue}
+        </button>
+        {error && (
+          <p role="alert" className="mt-1 px-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
     );
   }
 
-  const commit = async () => {
+  const commit = () => {
+    const next = draft;
+    const previous = savedValue;
     setEditing(false);
-    if (draft !== value) await onSave(draft);
+    if (next === previous) return;
+    // Optimistic: show the new text and fire the save toast immediately;
+    // only roll back if the request actually fails.
+    setSavedValue(next);
+    setError(null);
+    onSave(next).catch(() => {
+      setSavedValue(previous);
+      setError("Couldn't save that change. Try again.");
+    });
   };
 
   return (

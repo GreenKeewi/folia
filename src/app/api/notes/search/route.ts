@@ -1,9 +1,11 @@
 import { createServerSupabaseClient, getCurrentUser } from "@/lib/supabase/server";
-import { listNotes } from "@/lib/notes/queries";
+import { listNotes, type DurationBucket } from "@/lib/notes/queries";
 
 export const dynamic = "force-dynamic";
 
-/** Backs the gallery's folder filter and full-text search box. */
+const DURATION_BUCKETS: readonly DurationBucket[] = ["short", "medium", "long"];
+
+/** Backs the notes filter bar (Duration, Subject, Recently edited, Unread) and full-text search box. */
 export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
@@ -13,10 +15,24 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const folderId = url.searchParams.get("folderId");
   const search = url.searchParams.get("q") ?? "";
+  const subjectId = url.searchParams.get("subject");
+  const durationParam = url.searchParams.get("duration");
+  const durationBucket = DURATION_BUCKETS.includes(durationParam as DurationBucket)
+    ? (durationParam as DurationBucket)
+    : null;
+  const recentlyEdited = url.searchParams.get("edited") === "1";
+  const unreadOnly = url.searchParams.get("unread") === "1";
 
   try {
     const supabase = await createServerSupabaseClient();
-    const notes = await listNotes(supabase, { folderId, search });
+    const notes = await listNotes(supabase, {
+      folderId,
+      search,
+      subjectId,
+      durationBucket,
+      recentlyEdited,
+      unreadOnly,
+    });
     return Response.json({ notes });
   } catch (error) {
     console.error("Note search failed", error);

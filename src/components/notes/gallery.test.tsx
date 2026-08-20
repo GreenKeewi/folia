@@ -1,8 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NotesGallery } from "./gallery";
-import type { Folder, NoteSummary } from "@/lib/notes/queries";
+import type { NoteSummary } from "@/lib/notes/queries";
+
+const push = vi.fn();
+const requestCreateDraftNoteMock = vi.fn(async (..._args: unknown[]) => ({
+  noteId: "note-draft",
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+}));
+
+vi.mock("@/lib/notes/client", () => ({
+  requestCreateDraftNote: (...args: unknown[]) => requestCreateDraftNoteMock(...args),
+}));
 
 const NOTE: NoteSummary = {
   id: "note-1",
@@ -11,25 +24,30 @@ const NOTE: NoteSummary = {
   durationSeconds: 300,
   folderId: null,
   snippet: "A derivative is the instantaneous rate of change.",
-  tags: ["math", "calculus"],
 };
 
-const FOLDER: Folder = {
-  id: "folder-1",
-  name: "Lectures",
-  color: null,
-  createdAt: "2026-08-01T00:00:00.000Z",
-};
+const NO_FILTERS = {
+  subjectId: null,
+  durationBucket: null,
+  recentlyEdited: false,
+  unreadOnly: false,
+} as const;
 
 describe("NotesGallery", () => {
-  it("renders notes with title, snippet, date and tags", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} />);
+  beforeEach(() => {
+    push.mockClear();
+    requestCreateDraftNoteMock.mockClear();
+  });
+
+  it("renders notes with title, snippet, and date", () => {
+    render(
+      <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
 
     expect(screen.getByText("The derivative")).toBeInTheDocument();
     expect(
       screen.getByText(/instantaneous rate of change/i),
     ).toBeInTheDocument();
-    expect(screen.getByText("math")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /the derivative/i })).toHaveAttribute(
       "href",
       "/notes/note-1",
@@ -37,35 +55,23 @@ describe("NotesGallery", () => {
   });
 
   it("shows a warm empty state when there are no notes", () => {
-    render(<NotesGallery initialNotes={[]} folders={[]} />);
+    render(
+      <NotesGallery initialNotes={[]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
 
     expect(screen.getByText(/no notes yet/i)).toBeInTheDocument();
   });
 
-  it("always has a one-click + New note link to /record", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} />);
-
-    expect(screen.getByRole("link", { name: /new note/i })).toHaveAttribute(
-      "href",
-      "/record",
-    );
-  });
-
-  it("filters by folder when a folder is selected", async () => {
+  it("always has a one-click + New note button that creates a draft and navigates into recording mode", async () => {
     const user = userEvent.setup();
-    const fetchNotes = vi.fn(async () => []);
     render(
-      <NotesGallery
-        initialNotes={[NOTE]}
-        folders={[FOLDER]}
-        fetchNotes={fetchNotes}
-      />,
+      <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Lectures" }));
+    await user.click(screen.getByRole("button", { name: /new note/i }));
 
     await waitFor(() =>
-      expect(fetchNotes).toHaveBeenCalledWith({ folderId: "folder-1", search: "" }),
+      expect(push).toHaveBeenCalledWith("/notes/note-draft?record=1"),
     );
   });
 
@@ -73,14 +79,24 @@ describe("NotesGallery", () => {
     const user = userEvent.setup();
     const fetchNotes = vi.fn(async () => [NOTE]);
     render(
-      <NotesGallery initialNotes={[NOTE]} folders={[]} fetchNotes={fetchNotes} />,
+      <NotesGallery
+        initialNotes={[NOTE]}
+        folders={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
+        fetchNotes={fetchNotes}
+      />,
     );
 
     await user.type(screen.getByLabelText(/search notes/i), "tides");
 
     await waitFor(
       () =>
-        expect(fetchNotes).toHaveBeenCalledWith({ folderId: null, search: "tides" }),
+        expect(fetchNotes).toHaveBeenCalledWith({
+          folderId: null,
+          search: "tides",
+          filters: NO_FILTERS,
+        }),
       { timeout: 2000 },
     );
   });
@@ -89,7 +105,13 @@ describe("NotesGallery", () => {
     const user = userEvent.setup();
     const fetchNotes = vi.fn(async () => []);
     render(
-      <NotesGallery initialNotes={[NOTE]} folders={[]} fetchNotes={fetchNotes} />,
+      <NotesGallery
+        initialNotes={[NOTE]}
+        folders={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
+        fetchNotes={fetchNotes}
+      />,
     );
 
     await user.type(screen.getByLabelText(/search notes/i), "xyz");
@@ -98,7 +120,9 @@ describe("NotesGallery", () => {
   });
 
   it("hides the delete affordance entirely when no delete transport is wired", () => {
-    render(<NotesGallery initialNotes={[NOTE]} folders={[]} />);
+    render(
+      <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
 
     expect(
       screen.queryByRole("button", { name: /delete note/i }),
@@ -112,6 +136,8 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
         deleteNote={deleteNote}
       />,
     );
@@ -132,6 +158,8 @@ describe("NotesGallery", () => {
       <NotesGallery
         initialNotes={[NOTE]}
         folders={[]}
+        subjects={[]}
+        filters={NO_FILTERS}
         deleteNote={deleteNote}
       />,
     );
@@ -141,5 +169,39 @@ describe("NotesGallery", () => {
 
     expect(await screen.findByText(/delete failed/i)).toBeInTheDocument();
     expect(screen.getByText("The derivative")).toBeInTheDocument();
+  });
+
+  it("sends the active filters on the debounced fetch", async () => {
+    const fetchNotes = vi.fn().mockResolvedValue([]);
+    render(
+      <NotesGallery
+        initialNotes={[]}
+        folders={[]}
+        subjects={[{ id: "s-1", label: "Calculus" }]}
+        filters={NO_FILTERS}
+        fetchNotes={fetchNotes}
+      />,
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText(/subject/i), "s-1");
+    await waitFor(() =>
+      expect(fetchNotes).toHaveBeenCalledWith(
+        expect.objectContaining({ filters: expect.objectContaining({ subjectId: "s-1" }) }),
+      ),
+    );
+  });
+
+  it("shows a filter-specific empty state when a filter matches nothing", () => {
+    render(
+      <NotesGallery
+        initialNotes={[]}
+        folders={[]}
+        subjects={[]}
+        filters={{ ...NO_FILTERS, subjectId: "s-1" }}
+      />,
+    );
+    expect(
+      screen.getByText(/no notes match the selected filters/i),
+    ).toBeInTheDocument();
   });
 });

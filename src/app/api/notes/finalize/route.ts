@@ -1,6 +1,7 @@
-import { getCurrentUser } from "@/lib/supabase/server";
+import { getCurrentUser, createServerSupabaseClient } from "@/lib/supabase/server";
 import { finalizeNote } from "@/lib/finalize";
 import { resolveFinalizeOverrides } from "@/lib/finalize/llm";
+import { listSubjectLabels } from "@/lib/notes/queries";
 import {
   parseRawTodos,
   parseStructuredBlocks,
@@ -10,8 +11,10 @@ export const dynamic = "force-dynamic";
 
 /**
  * Runs the finalization pass over a finished recording and returns the
- * artifacts. Stateless by design: the client takes the finalized note it gets
- * back and posts it to `POST /api/notes`, which is what writes to the database.
+ * artifacts. The client takes the finalized note it gets back and posts it
+ * to `POST /api/notes`, which is what writes the note itself to the
+ * database — this route only reads the user's existing subject labels (so
+ * classification can reuse one instead of always minting a new one).
  *
  * When a Groq text key is configured, title, summary and tags are generated
  * by the model (falling back to the extractive stubs per-artifact on any
@@ -67,11 +70,15 @@ export async function POST(request: Request) {
   }
 
   try {
+    const supabase = await createServerSupabaseClient();
+    const existingSubjects = (await listSubjectLabels(supabase)).map((s) => s.label);
+
     const note = await finalizeNote(
       {
         transcript,
         blocks: parseStructuredBlocks(blocks),
         todos: parseRawTodos(todos),
+        existingSubjects,
       },
       resolveFinalizeOverrides(),
     );

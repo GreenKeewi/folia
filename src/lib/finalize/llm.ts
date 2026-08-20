@@ -1,4 +1,5 @@
 import {
+  generateSubjectStub,
   generateSummaryStub,
   generateTagsStub,
   generateTitleStub,
@@ -74,6 +75,14 @@ const TAGS_INSTRUCTION =
   `List 3-${MAX_TAGS} short topical tags for this transcript. ` +
   "Separate tags with commas. One line: no numbering, no hash symbols.";
 
+const SUBJECT_INSTRUCTION_TEMPLATE = (existing: string[]) =>
+  existing.length > 0
+    ? `Classify this transcript's single main subject. Prefer reusing one of these existing subjects if it genuinely fits: ${existing.join(", ")}. ` +
+      "If none of them fit, propose one new short subject name instead (1-3 words, Title Case). " +
+      "Respond with exactly one subject name and nothing else — no explanation, no punctuation."
+    : "Classify this transcript's single main subject as one short name (1-3 words, Title Case). " +
+      "Respond with exactly one subject name and nothing else — no explanation, no punctuation.";
+
 /**
  * Returns the overrides for `finalizeNote`: LLM-backed title, summary and
  * tags when a Groq key is configured, `{}` (pure stubs) otherwise. Each
@@ -92,6 +101,7 @@ export function resolveFinalizeOverrides(
     generateTitle: withFallback(generateTitleWithLlm, generateTitleStub),
     generateSummary: withFallback(generateSummaryWithLlm, generateSummaryStub),
     generateTags: withFallback(generateTagsWithLlm, generateTagsStub),
+    generateSubject: withFallback(generateSubjectWithLlm, generateSubjectStub),
   };
 
   async function complete(instruction: string, input: FinalizeInput) {
@@ -191,6 +201,23 @@ export function resolveFinalizeOverrides(
       throw new Error("Generation model returned no usable tags.");
     }
     return tags;
+  }
+
+  async function generateSubjectWithLlm(input: FinalizeInput): Promise<string> {
+    const instruction = SUBJECT_INSTRUCTION_TEMPLATE(input.existingSubjects ?? []);
+    const raw = await complete(instruction, input);
+    const firstLine = raw.split("\n")[0] ?? raw;
+    const subject = firstLine
+      .replace(/^["'`“”‘’]+|["'`“”‘’]+$/g, "")
+      .replace(/^\d+[.)]\s*/, "")
+      .replace(/\s+/g, " ")
+      .replace(/[.!?]+$/, "")
+      .trim();
+    if (!subject) throw new Error("Generation model returned an empty subject.");
+    if (subject.split(/\s+/).length > 5) {
+      throw new Error("Generation model returned an unusably long subject.");
+    }
+    return subject;
   }
 }
 

@@ -17,7 +17,7 @@ export const AudioPlayer = forwardRef<HTMLAudioElement, { audioUrl: string | nul
       return (
         <p
           data-testid="audio-player-unavailable"
-          className="rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3 text-sm text-stone-500"
+          className="rounded-xl border border-border-default bg-canvas-raised px-4 py-3 text-sm text-stone-500"
         >
           No audio was saved for this note.
         </p>

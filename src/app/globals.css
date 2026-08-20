@@ -14,6 +14,8 @@
 
   --color-canvas: #fbfaf7;
   --color-canvas-raised: #ffffff;
+  --color-border-default: #c9d1c4; /* darkened from stone-200/80 for contrast */
+  --radius-shell: 1.5rem;
 
   --font-sans: var(--font-inter);
   --font-serif: var(--font-instrument-serif);
@@ -43,6 +45,27 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* ── App shell background: smooth grainy sage gradient ─────────────── */
+
+.folia-grain-bg {
+  position: relative;
+  background:
+    radial-gradient(120% 140% at 10% 0%, var(--color-sage-100) 0%, transparent 55%),
+    radial-gradient(140% 120% at 100% 100%, var(--color-sage-50) 0%, transparent 60%),
+    var(--color-canvas);
+}
+
+.folia-grain-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 220px 220px;
+}
+
 /* ── Browser surfaces, themed from the palette ─────────────────────── */
 
 ::selection {
@@ -52,6 +75,67 @@ body {
 
 :root {
   caret-color: var(--color-sage-700);
+
+  /* ── transitions.dev motion tokens — shared scale ──────────────────
+     Reference these with var(--…) anywhere in the project. Installed
+     via the transitions-dev skill; see .claude/skills/transitions-dev. */
+  /* Durations */
+  --duration-stagger: 40ms;
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --duration-slow: 400ms;
+  --duration-very-slow: 500ms;
+  /* Easings */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-linear: linear;
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-bounce-strong: cubic-bezier(0.34, 3.85, 0.64, 1);
+  /* Distances */
+  --distance-micro: 4px;
+  --distance-small: 6px;
+  --distance-base: 8px;
+  --distance-medium: 12px;
+  --distance-large: 30px;
+  /* Scales */
+  --scale-large: 0.96;
+  --scale-medium: 0.97;
+  --scale-small: 0.98;
+  --scale-tiny: 0.99;
+  /* Blur */
+  --blur-small: 2px;
+  --blur-medium: 3px;
+  --blur-large: 8px;
+
+  /* Avatar group hover (tag chips) */
+  --avatar-lift: -4px;
+  --avatar-dur: 320ms;
+  --avatar-scale: 1.05;
+  --avatar-falloff: 0.45;
+  --avatar-ease-in: cubic-bezier(0.22, 1, 0.36, 1);
+  --avatar-ease-out: cubic-bezier(0.34, 3.85, 0.64, 1);
+
+  /* Input clear with dissolve (gallery search) */
+  --clear-dur: 1000ms;
+  --clear-out-dur: 400ms;
+  --clear-in-dur: 400ms;
+  --clear-out-fly: 12px;
+  --clear-in-fly: 12px;
+  --clear-out-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --clear-in-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --clear-blur: 2px;
+  --glow-delay: 50ms;
+  --glow-peak-at: 0.15;
+  --glow-opacity: 0.42;
+  --glow-spread: 1.5;
+
+  /* Texts reveal (gallery empty states) */
+  --stagger-dur: 500ms;
+  --stagger-distance: 12px;
+  --stagger-stagger: 40ms;
+  --stagger-blur: 3px;
+  --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :focus-visible {
@@ -192,6 +276,29 @@ p {
   animation: folia-pop 0.35s var(--ease-out-expo) both;
 }
 
+@keyframes folia-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.animate-save-toast {
+  animation: folia-toast 2.2s var(--ease-out-expo) both;
+}
+
 @keyframes folia-fade {
   from {
     opacity: 0;
@@ -283,6 +390,126 @@ p {
 .group:hover .folia-wave-bar,
 .group:focus-visible .folia-wave-bar {
   animation-play-state: running;
+}
+
+/* ── transitions.dev: avatar group hover (tag chips) ───────────────── */
+/* Hover-spring transition only — bring your own avatar/chip styling
+   (size, shape, border, stacking, background). */
+.t-avatar {
+  transform-origin: center;
+  /* translateY before scale so scale doesn't amplify the lift offset. */
+  transform:
+    translateY(var(--shift, 0px))
+    scale(var(--scale-active, 1));
+  transition: transform var(--avatar-dur) var(--avatar-ease-in);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-avatar {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ── transitions.dev: input clear with dissolve (gallery search) ───── */
+/* The wrap clips the glow to its rounded box. The hairline border is
+   `inset` so it sits inside that clip — when the glow's mix-blend-mode
+   darkens its area, the border underneath darkens with it. */
+.t-clear {
+  position: relative;
+  overflow: hidden;
+}
+.t-clear-mirror,
+.t-clear-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  z-index: 2;
+}
+.t-clear-mirror {
+  opacity: 0;
+}
+.t-clear.is-clearing .t-clear-mirror {
+  opacity: 1;
+}
+/* Hide the input's own glyphs while the mirror owns them so the
+   cleared text doesn't double-render with the fly-up. Scoped to
+   is-clearing only — outside the dissolve animation the real input
+   renders its own text so caret position, scroll, and selection stay
+   correct for long values. */
+.t-clear.is-clearing > input {
+  -webkit-text-fill-color: transparent;
+}
+.t-clear.has-value .t-clear-placeholder {
+  opacity: 0;
+}
+/* The streak overlay: empty by default; JS writes a stack of
+   `radial-gradient(...)` layers into background during a clear, then
+   animates opacity. mix-blend-mode: multiply darkens the underlying
+   input + hairline; flip to `screen` in dark mode. */
+.t-clear-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+  mix-blend-mode: multiply;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-clear-glow {
+    opacity: 0 !important;
+  }
+}
+
+/* ── transitions.dev: texts reveal (gallery empty states) ──────────── */
+/* Lines start translated down + blurred + invisible; .is-shown on the
+   parent flips them to their resting state. The second line's
+   transition-delay holds it back by --stagger-stagger so the eye
+   lands on the headline first. */
+.t-stagger-line {
+  display: block;
+  opacity: 0;
+  transform: translateY(var(--stagger-distance));
+  filter: blur(var(--stagger-blur));
+  transition:
+    opacity var(--stagger-dur) var(--stagger-ease),
+    transform var(--stagger-dur) var(--stagger-ease),
+    filter var(--stagger-dur) var(--stagger-ease);
+  will-change: transform, opacity, filter;
+}
+.t-stagger-line--2 {
+  transition-delay: var(--stagger-stagger);
+}
+
+.t-stagger.is-shown .t-stagger-line {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+/* Exit decouples from the stagger: same fade for every line, no Y
+   return, no blur — so the disappearance reads as a single quiet fade
+   instead of a reverse reveal. */
+.t-stagger.is-hiding .t-stagger-line {
+  opacity: 0;
+  transform: translateY(0);
+  filter: blur(0);
+  transition:
+    opacity 200ms ease,
+    transform 0s linear,
+    filter 0s linear;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-stagger-line {
+    transition: none !important;
+  }
 }
 
 /* ── Reduced motion: gentler, never none ───────────────────────────── */

@@ -4,6 +4,7 @@ import {
   MAX_TRANSCRIPT_CHARS,
 } from "./llm";
 import {
+  generateSubjectStub,
   generateSummaryStub,
   generateTagsStub,
   generateTitleStub,
@@ -48,10 +49,11 @@ describe("resolveFinalizeOverrides", () => {
     expect(resolveFinalizeOverrides({ apiKey: undefined })).toEqual({});
   });
 
-  it("returns title, summary and tags generators when a key is configured", () => {
+  it("returns title, summary, tags, and subject generators when a key is configured", () => {
     const overrides = resolveFinalizeOverrides({ apiKey: "test-key" });
 
     expect(Object.keys(overrides).sort()).toEqual([
+      "generateSubject",
       "generateSummary",
       "generateTags",
       "generateTitle",
@@ -189,5 +191,33 @@ describe("LLM generators", () => {
     const tags = await overrides.generateTags!(LECTURE);
 
     expect(tags).toEqual(await generateTagsStub(LECTURE));
+  });
+
+  it("uses the LLM response for the subject", async () => {
+    const { fetchImpl } = recordingFetch("Calculus");
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const subject = await overrides.generateSubject!({
+      ...LECTURE,
+      existingSubjects: ["History"],
+    });
+
+    expect(subject).toBe("Calculus");
+  });
+
+  it("falls back to the subject stub when the API returns an error status", async () => {
+    const fetchImpl = vi.fn(async () => errorResponse(503));
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const input = { ...LECTURE, existingSubjects: ["History"] };
+    const subject = await overrides.generateSubject!(input);
+
+    expect(subject).toBe(await generateSubjectStub(input));
   });
 });

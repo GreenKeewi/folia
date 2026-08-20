@@ -1,15 +1,17 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser, createServerSupabaseClient } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
-import { getNote } from "@/lib/notes/queries";
+import { getNote, markNoteOpened } from "@/lib/notes/queries";
 import { NoteEditorPage } from "@/components/notes/note-editor-page";
 
 export const dynamic = "force-dynamic";
 
 export default async function NotePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ noteId: string }>;
+  searchParams: Promise<{ record?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) {
@@ -17,6 +19,7 @@ export default async function NotePage({
   }
 
   const { noteId } = await params;
+  const { record } = await searchParams;
   const supabase = await createServerSupabaseClient();
   const note = await getNote(supabase, noteId);
 
@@ -24,5 +27,7 @@ export default async function NotePage({
     notFound();
   }
 
-  return <NoteEditorPage note={note} />;
+  await markNoteOpened(supabase, noteId);
+
+  return <NoteEditorPage note={note} recordMode={record === "1"} />;
 }

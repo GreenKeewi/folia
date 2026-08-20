@@ -3,21 +3,23 @@
 interface WaveformProps {
   levels: number[];
   active: boolean;
+  size?: "default" | "compact";
 }
 
 const MIN_SCALE = 0.06;
 const BAR_COUNT = 48;
 
-export function Waveform({ levels, active }: WaveformProps) {
+export function Waveform({ levels, active, size = "default" }: WaveformProps) {
   // Keep a stable bar count so the control doesn't resize between states.
   const bars =
     levels.length === BAR_COUNT ? levels : normalizeBarCount(levels);
+  const compact = size === "compact";
 
   return (
     <div
       role="img"
       aria-label={active ? "Audio input level" : "Audio input idle"}
-      className="flex h-16 items-center justify-center gap-[3px]"
+      className={`flex items-center justify-center gap-[3px] ${compact ? "h-6" : "h-16"}`}
       aria-live="off"
     >
       {bars.map((level, index) => (

@@ -7,6 +7,7 @@ function finalized(overrides: Partial<FinalizedNote> = {}): FinalizedNote {
     title: "Photosynthesis",
     summary: "Light reactions convert photons into chemical energy.",
     tags: ["biology"],
+    subject: null,
     todos: [],
     educational: {
       isEducational: true,

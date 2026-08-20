@@ -31,7 +31,7 @@ export function BlockCard({
   children: React.ReactNode;
 }) {
   return (
-    <figure className="my-5 rounded-2xl border border-stone-200/80 bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+    <figure className="my-5 rounded-2xl border border-border-default bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
       <figcaption className="mb-3 text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
         {label}
       </figcaption>
