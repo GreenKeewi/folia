@@ -2,12 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { AppHeader } from "@/components/app-header";
-import {
-  ChartRender,
-  LatexRender,
-  MermaidRender,
-  renderKatex,
-} from "@/components/record/blocks";
+import { ChartRender, LatexBlock, MermaidRender } from "@/components/record/blocks";
 
 export const dynamic = "force-dynamic";
 
@@ -174,9 +169,7 @@ export default async function FormatBlocksPage() {
 
           <section id="formula" aria-label="Math">
             <SectionHeading>Math</SectionHeading>
-            <div className="mt-2 rounded-xl border border-border-default bg-canvas-raised p-4">
-              <LatexRender html={renderKatex(FORMULA_SOURCE)} source={FORMULA_SOURCE} />
-            </div>
+            <LatexBlock source={FORMULA_SOURCE} />
           </section>
 
           <section id="diagram" aria-label="Diagram">
