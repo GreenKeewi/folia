@@ -1,7 +1,7 @@
 # Folia — Project Work Queue
 
 > **Status:** 2026-08-21, written against `main` @ `eaed91e`, updated @ `eaed91e`.
-> (Full re-sync of the 2026-08-18 doc, which had drifted 74 code-affecting
+> (Full re-sync of the 2026-08-18 doc, which had drifted 85 code-affecting
 > commits behind — caught by `queue-sync-guard`, red on every main push since
 > 08-18.) This is the single canonical work queue for NORD-LABS/folia.
 
@@ -42,6 +42,8 @@ Speechmatics → Groq chain (see Done).
 5. **Doc travels with code.** `queue-sync-guard` fails `main` if a
    code-affecting commit lands without this doc's `updated @` pin moving
    too. Include a doc bump in the same PR (one Status-line edit is enough).
+   Doc-only commits are exempt by design — the guard fires only when
+   *code* lands without the doc moving.
 
 ---
 
@@ -52,9 +54,9 @@ title/summary/tags (#22); note persistence CRUD; notes gallery UI; audio
 persistence (#10) with signed-URL playback; note delete + orphaned-audio
 cleanup (#23); note delete on detail page (#27, closes #24); passkey login
 (#29/#30) then **removed same day** (kept on `backup/passkey-login`);
-auth-callback hardening (#37 sign-in 502, #39 expired OTP links); favicon →
-Folia leaf (#38, closes #36); magic-link session recovery on landing (#42,
-closes #30/#34/#35 bugs); queue-sync-guard CI (#32).
+auth-callback hardening (#37 sign-in 502, closes #35; #39 expired OTP
+links, closes #34); favicon → Folia leaf (#38, closes #36); magic-link
+session recovery on landing (#42, closes #40); queue-sync-guard CI (#32).
 
 **2026-08-20 — UX/UI redesign + archive (PRs #43–#46):**
 
@@ -94,8 +96,8 @@ pieces: `deleteFolder` in `src/lib/notes/queries.ts`, `DELETE
 Unfiled". No issue reopen needed — this is the tracking line.
 
 ### Staging repin — **OVERDUE since 2026-08-18**
-Staging still runs `folia-web:staging-4fcd18f` (pre-passkey-removal, now 74
-commits / 11 PRs behind main, `NEXT_PUBLIC_PASSKEY_LOGIN` still in slot env
+Staging still runs `folia-web:staging-4fcd18f` (pre-passkey-removal, now 95
+commits / 14 merged PRs behind main, `NEXT_PUBLIC_PASSKEY_LOGIN` still in slot env
 where it is dead code). Next deploy: build from current main, drop the dead
 flag. Runbook: `tasks/folia-deploy/staging-runbook.md` (relay repo).
 
@@ -136,11 +138,12 @@ flag. Runbook: `tasks/folia-deploy/staging-runbook.md` (relay repo).
 - **2026-08-18:** file created; replaced a drifted untracked local copy
   (see git history for the original reconciliation table).
 - **2026-08-21:** full re-sync. Drift found by `queue-sync-guard` (red on
-  every main push since 08-18): 74 code-affecting commits / merged PRs
-  #42–#49 undocumented; test count stale (385 → 828); #25 still listed as
-  "awaiting decision" though Harsh decided Option B on 08-18; staging repin
-  TODO outstanding; STT chain undescribed; ground rule 1 needed the
-  study-guide-mode nuance. All corrected above against live main @ `eaed91e`.
+  every main push since 08-18): 85 code-affecting commits; 11 merged PRs
+  (#37–#39, #42–#49) undocumented; test count stale (385 → 828); #25
+  still listed as "awaiting decision" though Harsh decided Option B on
+  08-18; staging repin TODO outstanding; STT chain undescribed; ground
+  rule 1 needed the study-guide-mode nuance. All corrected above against
+  live main @ `eaed91e`.
 
 ---
 
