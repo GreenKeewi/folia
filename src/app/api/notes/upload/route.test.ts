@@ -128,6 +128,59 @@ describe("POST /api/notes/upload", () => {
     expect(createProcessingNote).not.toHaveBeenCalled();
   });
 
+  it("rejects an oversized Content-Length before parsing the body", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const formData = vi.fn();
+    const request = {
+      headers: new Headers({ "content-length": String(502 * 1024 * 1024) }),
+      formData,
+    } as unknown as Request;
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(413);
+    const body = await response.json();
+    expect(body.error).toMatch(/too large/i);
+    // The whole point: the body must never be buffered.
+    expect(formData).not.toHaveBeenCalled();
+    expect(createProcessingNote).not.toHaveBeenCalled();
+  });
+
+  it("proceeds to body parsing when Content-Length is absent or invalid", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const supabase = makeSupabase();
+    createServerSupabaseClient.mockResolvedValue(supabase);
+    createProcessingNote.mockResolvedValue({ id: "note-1" });
+    setNoteAudioPath.mockResolvedValue(undefined);
+    transcribeAudioFile.mockResolvedValue("Hello, this is the transcript.");
+    listSubjectLabels.mockResolvedValue([]);
+    finalizeNote.mockResolvedValue({ title: "Lecture", summary: "s", tags: [], todos: [] });
+    saveFinalizedNote.mockResolvedValue({ noteId: "note-1", warnings: [] });
+    (supabase as unknown as { from: unknown }).from = vi.fn(() => ({
+      update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+    }));
+
+    // Chunked uploads send no Content-Length; missing/garbage headers must
+    // not block a legitimate upload.
+    for (const headers of [
+      new Headers(),
+      new Headers({ "content-length": "not-a-number" }),
+    ]) {
+      const request = {
+        headers,
+        formData: async () => {
+          const form = new FormData();
+          form.set("file", mp3File());
+          return form;
+        },
+      } as unknown as Request;
+
+      const response = await POST(request);
+
+      expect(response.status).toBe(200);
+    }
+  });
+
   it("creates a processing note, uploads to storage, and transcribes/finalizes/saves in the background", async () => {
     getCurrentUser.mockResolvedValue({ id: "user-1" });
     const supabase = makeSupabase();
