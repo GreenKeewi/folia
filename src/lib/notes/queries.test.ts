@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createDraftNote,
   createFolder,
+  createProcessingNote,
   deleteNote,
   getNote,
   listFolders,
@@ -377,21 +378,23 @@ describe("listSubjectLabels", () => {
 });
 
 describe("markNoteOpened", () => {
-  it("sets opened_at when the note has not been opened yet", async () => {
+  it("sets opened_at when the note has not been opened yet, and reports it as a first view", async () => {
     const notes = builder(ok({ opened_at: null }), ok({}));
 
-    await markNoteOpened(client({ notes }), "note-1");
+    const result = await markNoteOpened(client({ notes }), "note-1");
 
     expect(callsTo(notes, "update")).toHaveLength(1);
     expect(callsTo(notes, "update")[0][0]).toHaveProperty("opened_at");
+    expect(result).toEqual({ alreadyOpened: false });
   });
 
-  it("does nothing when the note was already opened", async () => {
+  it("does nothing and reports it as a repeat view when the note was already opened", async () => {
     const notes = builder(ok({ opened_at: "2026-08-01T00:00:00Z" }));
 
-    await markNoteOpened(client({ notes }), "note-1");
+    const result = await markNoteOpened(client({ notes }), "note-1");
 
     expect(callsTo(notes, "update")).toHaveLength(0);
+    expect(result).toEqual({ alreadyOpened: true });
   });
 });
 
@@ -525,5 +528,39 @@ describe("createDraftNote", () => {
     await expect(
       createDraftNote(client({ notes }), "user-1"),
     ).rejects.toThrow("db down");
+  });
+});
+
+describe("createProcessingNote", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("inserts a processing note with the given placeholder title", async () => {
+    const notes = builder(ok({ id: "note-upload-1" }));
+
+    const result = await createProcessingNote(client({ notes }), "user-1", "Lecture 4");
+
+    expect(result).toEqual({ id: "note-upload-1" });
+    expect(callsTo(notes, "insert")).toEqual([
+      [
+        {
+          user_id: "user-1",
+          title: "Lecture 4",
+          duration_seconds: null,
+          audio_url: null,
+          folder_id: null,
+          status: "processing",
+        },
+      ],
+    ]);
+  });
+
+  it("defaults the placeholder title to null when none is given", async () => {
+    const notes = builder(ok({ id: "note-upload-2" }));
+
+    await createProcessingNote(client({ notes }), "user-1");
+
+    expect(callsTo(notes, "insert")[0][0]).toHaveProperty("title", null);
   });
 });

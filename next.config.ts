@@ -5,6 +5,13 @@ const nextConfig: NextConfig = {
   // `next dev` keeps full local dev behavior; `next build` emits
   // .next/standalone with a self-contained server.js.
   output: "standalone",
+  experimental: {
+    // proxy.ts (our renamed middleware) runs on /api/notes/upload and, by
+    // default, only forwards the first 10MB of the request body — silently
+    // truncating larger audio uploads before the route handler ever sees
+    // them. Match this to MAX_UPLOAD_BYTES in src/lib/audio/upload-file.ts.
+    proxyClientMaxBodySize: "500mb",
+  },
 };
 
 export default nextConfig;

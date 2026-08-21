@@ -22,6 +22,8 @@ import { CheckCircle2 } from "lucide-react";
 export interface NoteEditorProps {
   note: NoteDetail;
   defaultSummaryMode?: SummaryMode;
+  /** "summary" on a repeat view, "transcript" on a first view (see NoteEditorPage). */
+  defaultTab?: NoteTab;
   onUpdateTitle?: (title: string) => Promise<void>;
   onUpdateBlock?: (blockId: string, content: Record<string, unknown>) => Promise<void>;
   /** Deletes the note server-side; resolves once the note is gone. */
@@ -46,6 +48,7 @@ const DELETE_ARM_TIMEOUT_MS = 4000;
 export function NoteEditor({
   note,
   defaultSummaryMode = "detail",
+  defaultTab = "transcript",
   onUpdateTitle,
   onUpdateBlock,
   onDeleteNote,
@@ -53,7 +56,7 @@ export function NoteEditor({
 }: NoteEditorProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<NoteTab>("transcript");
+  const [activeTab, setActiveTab] = useState<NoteTab>(defaultTab);
   const [title, setTitle] = useState(note.title ?? "Untitled note");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(title);

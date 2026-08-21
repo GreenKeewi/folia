@@ -28,7 +28,7 @@ export default async function NotePage({
     notFound();
   }
 
-  await markNoteOpened(supabase, noteId);
+  const { alreadyOpened } = await markNoteOpened(supabase, noteId);
   const settings = await getUserSettings(supabase, user.id);
 
   return (
@@ -36,6 +36,7 @@ export default async function NotePage({
       note={note}
       recordMode={record === "1"}
       defaultSummaryMode={settings.defaultSummaryMode}
+      defaultTab={alreadyOpened ? "summary" : "transcript"}
     />
   );
 }

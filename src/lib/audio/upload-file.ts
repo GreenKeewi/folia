@@ -75,3 +75,15 @@ export function validateAudioFile(file: { type: string; name: string; size: numb
 
   return { ok: true, extension, error: null };
 }
+
+/**
+ * Derives a readable placeholder title from an uploaded file's name (e.g.
+ * "Econ 101 - Lecture 4.mp3" -> "Econ 101 - Lecture 4"), shown until
+ * `finalizeNote` overwrites it with the real AI-generated title. Falls back
+ * to a generic label for names that are empty/extension-only once stripped.
+ */
+export function titleFromFilename(filename: string): string {
+  const withoutExtension = filename.replace(/\.[^./\\]+$/, "");
+  const cleaned = withoutExtension.replace(/[_-]+/g, " ").trim();
+  return cleaned || "Uploaded audio";
+}

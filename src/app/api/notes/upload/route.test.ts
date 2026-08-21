@@ -146,7 +146,11 @@ describe("POST /api/notes/upload", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ noteId: "note-1" });
-    expect(createProcessingNote).toHaveBeenCalledWith(supabase, "user-1");
+    // jsdom's real multipart Request/FormData round trip loses the original
+    // filename (comes back as "blob") even for small files — see the
+    // size-cap test's comment above — so only assert the third arg is a
+    // string placeholder title, not its exact derived value.
+    expect(createProcessingNote).toHaveBeenCalledWith(supabase, "user-1", expect.any(String));
     expect(supabase.__upload).toHaveBeenCalled();
     expect(setNoteAudioPath).toHaveBeenCalledWith(supabase, "note-1", expect.stringContaining("user-1/"));
     expect(transcribeAudioFile).toHaveBeenCalled();

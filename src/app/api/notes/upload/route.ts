@@ -13,7 +13,7 @@ import { finalizeNote } from "@/lib/finalize";
 import { resolveFinalizeOverrides } from "@/lib/finalize/llm";
 import { transcribeAudioFile } from "@/lib/stt/transcribe-file";
 import { RECORDING_AUDIO_BUCKET } from "@/lib/audio/upload";
-import { validateAudioFile } from "@/lib/audio/upload-file";
+import { titleFromFilename, validateAudioFile } from "@/lib/audio/upload-file";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
 
   let noteId: string;
   try {
-    const created = await createProcessingNote(supabase, user.id);
+    const created = await createProcessingNote(supabase, user.id, titleFromFilename(filename));
     noteId = created.id;
   } catch (error) {
     console.error("Upload note creation failed", error);

@@ -239,11 +239,16 @@ function percentile(sorted: number[], p: number): number {
  * repeat views of the same note don't keep rewriting the column — unlike
  * `updated_at`, this is not trigger-maintained, because it must only be
  * set the first time, not on every note mutation.
+ *
+ * Returns whether the note had already been opened *before* this call, so
+ * callers can distinguish a first-ever view (opened_at was null) from a
+ * repeat view — used to pick the note page's default tab (Transcript on
+ * first view, Summary on a repeat view).
  */
 export async function markNoteOpened(
   supabase: SupabaseClient,
   noteId: string,
-): Promise<void> {
+): Promise<{ alreadyOpened: boolean }> {
   const { data, error } = await supabase
     .from("notes")
     .select("opened_at")
@@ -251,7 +256,8 @@ export async function markNoteOpened(
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  if (!data || (data as { opened_at: string | null }).opened_at) return;
+  const alreadyOpened = Boolean(data && (data as { opened_at: string | null }).opened_at);
+  if (!data || alreadyOpened) return { alreadyOpened };
 
   const { error: updateError } = await supabase
     .from("notes")
@@ -259,6 +265,7 @@ export async function markNoteOpened(
     .eq("id", noteId);
 
   if (updateError) throw new Error(updateError.message);
+  return { alreadyOpened: false };
 }
 
 export interface SubjectOption {
@@ -371,16 +378,22 @@ export async function getNote(
  * `createDraftNote`, but starts in `processing` rather than the recording
  * flow's implicit default so the note page can show a processing view
  * instead of the record dock.
+ *
+ * `placeholderTitle` (typically the uploaded filename, sans extension) is
+ * shown in the sidebar/gallery and note header while processing, so the
+ * note never reads as a bare "Untitled note" — `finalizeNote` overwrites it
+ * with the real AI-generated title once transcription/summarization finish.
  */
 export async function createProcessingNote(
   supabase: SupabaseClient,
   userId: string,
+  placeholderTitle: string | null = null,
 ): Promise<{ id: string }> {
   const { data, error } = await supabase
     .from("notes")
     .insert({
       user_id: userId,
-      title: null,
+      title: placeholderTitle,
       duration_seconds: null,
       audio_url: null,
       folder_id: null,
