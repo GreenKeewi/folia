@@ -31,6 +31,18 @@ export class SttError extends Error {
   }
 }
 
+/**
+ * Fired whenever the fallback chain has to react to a provider going bad —
+ * either it recovered on the next provider (no audio lost, chunk replayed)
+ * or the whole chain was exhausted (this window of audio has no transcript).
+ */
+export interface SttDegradationEvent {
+  provider: SttProviderName;
+  kind: SttFailureKind;
+  at: number;
+  recovered: boolean;
+}
+
 export interface SttHandlers {
   /** Interim text for the current utterance; replaces the previous partial. */
   onPartial?: (text: string) => void;

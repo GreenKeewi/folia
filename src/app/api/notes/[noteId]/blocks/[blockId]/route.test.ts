@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getCurrentUser = vi.fn();
+const createServerSupabaseClient = vi.fn();
+
 vi.mock("@/lib/supabase/server", () => ({
   getCurrentUser: () => getCurrentUser(),
-  createServerSupabaseClient: async () => ({}),
+  createServerSupabaseClient: () => createServerSupabaseClient(),
 }));
 
 const updateNoteBlockContent = vi.fn();
@@ -18,66 +20,127 @@ vi.mock("@/lib/notes/summaries", () => ({
 
 import { PATCH } from "./route";
 
-function patchRequest(body: unknown) {
-  return new Request("http://localhost/api/notes/note-1/blocks/block-1", {
+const NOTE_ID = "note-1";
+const BLOCK_ID = "block-1";
+
+function patchRequest(raw: string | undefined) {
+  return new Request(`http://localhost/api/notes/${NOTE_ID}/blocks/${BLOCK_ID}`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: raw,
   });
+}
+
+function params() {
+  return { params: Promise.resolve({ noteId: NOTE_ID, blockId: BLOCK_ID }) };
 }
 
 describe("PATCH /api/notes/[noteId]/blocks/[blockId]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getCurrentUser.mockResolvedValue({ id: "user-1" });
-    updateNoteBlockContent.mockResolvedValue(undefined);
-    clearCachedSummaries.mockResolvedValue(undefined);
   });
 
-  it("saves the block content and invalidates cached summaries so a stale one is never served after an edit", async () => {
-    const response = await PATCH(patchRequest({ content: { text: "edited" } }), {
-      params: Promise.resolve({ noteId: "note-1", blockId: "block-1" }),
-    });
+  it("updates the block content for a signed-in user", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    createServerSupabaseClient.mockResolvedValue({ client: true });
+    updateNoteBlockContent.mockResolvedValue(undefined);
+    clearCachedSummaries.mockResolvedValue(undefined);
+
+    const response = await PATCH(
+      patchRequest(JSON.stringify({ content: { text: "hello" } })),
+      params(),
+    );
 
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
     expect(updateNoteBlockContent).toHaveBeenCalledWith(
-      expect.anything(),
-      "block-1",
-      { text: "edited" },
+      { client: true },
+      BLOCK_ID,
+      { text: "hello" },
     );
-    expect(clearCachedSummaries).toHaveBeenCalledWith(expect.anything(), "note-1");
+  });
+
+  it("invalidates cached summaries so an edited transcript never serves a stale one", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    createServerSupabaseClient.mockResolvedValue({ client: true });
+    updateNoteBlockContent.mockResolvedValue(undefined);
+    clearCachedSummaries.mockResolvedValue(undefined);
+
+    await PATCH(patchRequest(JSON.stringify({ content: { text: "edited" } })), params());
+
+    expect(clearCachedSummaries).toHaveBeenCalledWith({ client: true }, NOTE_ID);
   });
 
   it("still saves the block content even if invalidating the summary cache fails", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    createServerSupabaseClient.mockResolvedValue({ client: true });
+    updateNoteBlockContent.mockResolvedValue(undefined);
     clearCachedSummaries.mockRejectedValue(new Error("db down"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const response = await PATCH(patchRequest({ content: { text: "edited" } }), {
-      params: Promise.resolve({ noteId: "note-1", blockId: "block-1" }),
-    });
+    try {
+      const response = await PATCH(
+        patchRequest(JSON.stringify({ content: { text: "edited" } })),
+        params(),
+      );
 
-    expect(response.status).toBe(200);
-    expect(updateNoteBlockContent).toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      expect(updateNoteBlockContent).toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it("returns 401 without a session", async () => {
     getCurrentUser.mockResolvedValue(null);
 
-    const response = await PATCH(patchRequest({ content: {} }), {
-      params: Promise.resolve({ noteId: "note-1", blockId: "block-1" }),
-    });
+    const response = await PATCH(
+      patchRequest(JSON.stringify({ content: {} })),
+      params(),
+    );
 
     expect(response.status).toBe(401);
     expect(updateNoteBlockContent).not.toHaveBeenCalled();
   });
 
-  it("returns 400 for a body with no content object", async () => {
+  it("returns 400 for a malformed JSON body", async () => {
     getCurrentUser.mockResolvedValue({ id: "user-1" });
 
-    const response = await PATCH(patchRequest({}), {
-      params: Promise.resolve({ noteId: "note-1", blockId: "block-1" }),
-    });
+    const response = await PATCH(patchRequest("not json"), params());
+
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ["a missing content field", {}],
+    ["a null content field", { content: null }],
+    ["a non-object content field", { content: "nope" }],
+  ])("returns 400 for %s", async (_label, body) => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+
+    const response = await PATCH(patchRequest(JSON.stringify(body)), params());
 
     expect(response.status).toBe(400);
     expect(updateNoteBlockContent).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 without leaking internals when the update fails", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    createServerSupabaseClient.mockResolvedValue({});
+    updateNoteBlockContent.mockRejectedValue(new Error("connection refused"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const response = await PATCH(
+        patchRequest(JSON.stringify({ content: { text: "hi" } })),
+        params(),
+      );
+
+      expect(response.status).toBe(500);
+      const body = await response.json();
+      expect(JSON.stringify(body)).not.toContain("connection refused");
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

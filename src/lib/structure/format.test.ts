@@ -117,6 +117,42 @@ describe("formatTranscriptToBlocks", () => {
     expect(formula?.content).toEqual({ source: "E=mc^2" });
   });
 
+  it("marks the transcript block as lost and attaches the lost ranges when the STT chain was exhausted", async () => {
+    const drafts = await formatTranscriptToBlocks(
+      {
+        transcript: "hello world",
+        blocks: [],
+        finalizedNote: baseFinalizedNote({ todos: [], flashcards: null, summary: null }),
+        lostSegments: [{ start: 12, end: null, reason: "All transcription providers failed." }],
+      },
+      {},
+      { apiKey: undefined },
+    );
+
+    const transcriptBlock = drafts.find((d) => d.type === "transcript");
+    expect(transcriptBlock?.content).toMatchObject({
+      text: "hello world",
+      status: "lost",
+      lostSegments: [{ start: 12, end: null, reason: "All transcription providers failed." }],
+    });
+    expect((transcriptBlock?.content as { note?: string }).note).toBeTruthy();
+  });
+
+  it("marks the transcript block complete when nothing was lost", async () => {
+    const drafts = await formatTranscriptToBlocks(
+      {
+        transcript: "hello world",
+        blocks: [],
+        finalizedNote: baseFinalizedNote({ todos: [], flashcards: null, summary: null }),
+      },
+      {},
+      { apiKey: undefined },
+    );
+
+    const transcriptBlock = drafts.find((d) => d.type === "transcript");
+    expect(transcriptBlock?.content).toEqual({ text: "hello world", status: "complete" });
+  });
+
   it("builds only a transcript block when there is nothing else", async () => {
     const drafts = await formatTranscriptToBlocks(
       {

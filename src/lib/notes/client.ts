@@ -1,10 +1,13 @@
 import type { FinalizedNote } from "@/lib/finalize/types";
 import type { StructuredBlock } from "@/components/record/types";
+import type { LostSegment } from "@/lib/notes/types";
 
 export interface SaveNoteRequest {
   transcript: string;
   blocks: StructuredBlock[];
   finalizedNote: FinalizedNote;
+  /** Windows where the STT fallback chain was exhausted mid-recording. */
+  lostSegments?: LostSegment[];
   durationSeconds?: number;
   /** Storage path of the recording (see SaveNoteInput.audioUrl). */
   audioUrl?: string | null;

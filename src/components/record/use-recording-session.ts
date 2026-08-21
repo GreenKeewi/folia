@@ -10,10 +10,12 @@ import {
 import {
   defaultSttProviders,
   startSttSession,
+  type SttDegradationEvent,
   type SttProvider,
   type SttProviderName,
   type SttSession,
 } from "@/lib/stt";
+import type { LostSegment } from "@/lib/notes/types";
 import { detectChart, detectLatex, detectMermaid } from "@/lib/structure/detectors";
 import {
   appendSegment,
@@ -46,6 +48,15 @@ export type FinalizeStatus = "idle" | "running" | "done" | "error";
 
 export type SaveStatus = "idle" | "saving" | "done" | "error";
 
+/** A transient (recovered) or standing (lost) STT degradation notice for the live UI. */
+export interface SttNotice {
+  severity: "info" | "warning";
+  message: string;
+}
+
+/** How long a "we switched providers, nothing was lost" notice stays up before clearing itself. */
+const TRANSIENT_STT_NOTICE_MS = 6000;
+
 export interface RecordingSessionOptions {
   providers?: SttProvider[];
   startRecorder?: (options: RecorderOptions) => Promise<AudioRecorder>;
@@ -70,6 +81,10 @@ export interface RecordingSession {
   levels: number[];
   provider: SttProviderName | null;
   error: string | null;
+  /** Non-blocking signal about STT quality during recording; null when nothing to report. */
+  sttNotice: SttNotice | null;
+  /** Windows of the recording where transcription was genuinely lost, in recording-elapsed seconds. */
+  lostSegments: LostSegment[];
   /** Progress of the post-recording finalization pass. */
   finalizeStatus: FinalizeStatus;
   finalizedNote: FinalizedNote | null;
@@ -112,6 +127,8 @@ export function useRecordingSession(
   );
   const [provider, setProvider] = useState<SttProviderName | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sttNotice, setSttNotice] = useState<SttNotice | null>(null);
+  const [lostSegments, setLostSegments] = useState<LostSegment[]>([]);
   const [finalizeStatus, setFinalizeStatus] = useState<FinalizeStatus>("idle");
   const [finalizedNote, setFinalizedNote] = useState<FinalizedNote | null>(null);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
@@ -137,6 +154,11 @@ export function useRecordingSession(
   const blocksRef = useRef<StructuredBlock[]>([]);
   const nextId = useRef(0);
   const startedAtRef = useRef<number | null>(null);
+  // Elapsed recording seconds as of the last settled utterance; the best
+  // known start point for a lost-segment range when the chain is exhausted.
+  const lastFinalAtRef = useRef(0);
+  const lostSegmentsRef = useRef<LostSegment[]>([]);
+  const sttNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Kept in a ref so `start` stays referentially stable across renders; synced
   // in an effect rather than during render, which runs before any click.
@@ -154,7 +176,15 @@ export function useRecordingSession(
       summaryRef.current?.dispose();
       void recorderRef.current?.stop();
       void sessionRef.current?.stop();
+      if (sttNoticeTimerRef.current) clearTimeout(sttNoticeTimerRef.current);
     };
+  }, []);
+
+  /** Seconds elapsed since the recording started; 0 before start() runs. */
+  const elapsedSeconds = useCallback(() => {
+    return startedAtRef.current
+      ? (Date.now() - startedAtRef.current) / 1000
+      : 0;
   }, []);
 
   /** Runs the structuring passes over one settled utterance. */
@@ -162,6 +192,7 @@ export function useRecordingSession(
     const cleaned = cleanTranscript(segment);
     if (!cleaned) return;
 
+    lastFinalAtRef.current = elapsedSeconds();
     setPartial("");
     transcriptRef.current = appendSegment(transcriptRef.current, segment);
     setTranscript(transcriptRef.current);
@@ -186,7 +217,55 @@ export function useRecordingSession(
       blocksRef.current = [...blocksRef.current, block];
       setBlocks(blocksRef.current);
     }
+  }, [elapsedSeconds]);
+
+  /** Clears the notice after TRANSIENT_STT_NOTICE_MS, e.g. on a recovered failover. */
+  const showTransientSttNotice = useCallback((notice: SttNotice) => {
+    if (sttNoticeTimerRef.current) clearTimeout(sttNoticeTimerRef.current);
+    setSttNotice(notice);
+    sttNoticeTimerRef.current = setTimeout(() => {
+      setSttNotice(null);
+      sttNoticeTimerRef.current = null;
+    }, TRANSIENT_STT_NOTICE_MS);
   }, []);
+
+  /**
+   * Reacts to a fallback-chain failover. A recovered failover is invisible to
+   * the data (the tripped chunk is replayed on the next provider), so it only
+   * gets a brief, non-blocking notice. An exhausted chain means this window
+   * of audio has no transcript — that gets a standing notice and a concrete
+   * lost-segment record that flows through to the saved note.
+   */
+  const handleDegraded = useCallback(
+    (event: SttDegradationEvent) => {
+      if (event.recovered) {
+        showTransientSttNotice({
+          severity: "info",
+          message: "Switched transcription providers — nothing was lost.",
+        });
+        return;
+      }
+
+      const segment: LostSegment = {
+        start: lastFinalAtRef.current,
+        end: null,
+        reason: "All transcription providers became unavailable.",
+      };
+      lostSegmentsRef.current = [...lostSegmentsRef.current, segment];
+      setLostSegments(lostSegmentsRef.current);
+
+      if (sttNoticeTimerRef.current) {
+        clearTimeout(sttNoticeTimerRef.current);
+        sttNoticeTimerRef.current = null;
+      }
+      setSttNotice({
+        severity: "warning",
+        message:
+          "We lost part of this recording just now — the rest is still being captured.",
+      });
+    },
+    [showTransientSttNotice],
+  );
 
   const runSave = useCallback(async (note: FinalizedNote) => {
     const { requestSaveNote = defaultRequestSaveNote } = optionsRef.current;
@@ -214,6 +293,7 @@ export function useRecordingSession(
         transcript: transcriptRef.current,
         blocks: blocksRef.current,
         finalizedNote: note,
+        lostSegments: lostSegmentsRef.current,
         durationSeconds,
         audioUrl,
       });
@@ -276,6 +356,14 @@ export function useRecordingSession(
     setSaveWarnings([]);
     setCapWarning(false);
     setAutoStoppedReason(null);
+    setSttNotice(null);
+    setLostSegments([]);
+    lostSegmentsRef.current = [];
+    lastFinalAtRef.current = 0;
+    if (sttNoticeTimerRef.current) {
+      clearTimeout(sttNoticeTimerRef.current);
+      sttNoticeTimerRef.current = null;
+    }
     startedAtRef.current = Date.now();
     audioChunksRef.current = [];
     audioUploadRef.current = null;
@@ -299,6 +387,7 @@ export function useRecordingSession(
         onPartial: (text) => setPartial(text),
         onFinal: ingestFinal,
         onProviderChange: setProvider,
+        onDegraded: handleDegraded,
         onError: (sttError) => {
           if (!sttError.isRecoverable) setError(sttError.message);
         },
@@ -325,7 +414,7 @@ export function useRecordingSession(
       setStatus("idle");
       setError(messageFor(startError));
     }
-  }, [ingestFinal]);
+  }, [ingestFinal, handleDegraded]);
 
   const stop = useCallback(async () => {
     if (!recorderRef.current && !sessionRef.current) return;
@@ -338,6 +427,16 @@ export function useRecordingSession(
 
     await recorder?.stop();
     await session?.stop();
+
+    // Close out any still-open lost-segment range (the chain never came
+    // back before the user stopped recording) with a best-effort end marker.
+    if (lostSegmentsRef.current.some((segment) => segment.end === null)) {
+      const stoppedAt = elapsedSeconds();
+      lostSegmentsRef.current = lostSegmentsRef.current.map((segment) =>
+        segment.end === null ? { ...segment, end: stoppedAt } : segment,
+      );
+      setLostSegments(lostSegmentsRef.current);
+    }
 
     // Kicked off here (not awaited) so it runs alongside finalization's LLM
     // round trip rather than adding its own latency to save time.
@@ -373,7 +472,7 @@ export function useRecordingSession(
         blocks: blocksRef.current,
       });
     }
-  }, [runFinalization]);
+  }, [runFinalization, elapsedSeconds]);
 
   const retryFinalize = useCallback(async () => {
     if (!transcriptRef.current.trim()) return;
@@ -438,6 +537,8 @@ export function useRecordingSession(
     levels,
     provider,
     error,
+    sttNotice,
+    lostSegments,
     finalizeStatus,
     finalizedNote,
     finalizeError,

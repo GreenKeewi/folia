@@ -1,6 +1,7 @@
 import {
   SttError,
   toSttError,
+  type SttDegradationEvent,
   type SttHandlers,
   type SttProvider,
   type SttProviderName,
@@ -10,6 +11,13 @@ import {
 export interface FallbackHandlers extends SttHandlers {
   /** Fired when the chain moves off a provider, so the UI can surface degraded quality. */
   onProviderChange?: (provider: SttProviderName) => void;
+  /**
+   * Fired for every failover the chain has to react to: `recovered: true`
+   * when the next provider picked up the session (audio is replayed, so
+   * nothing is actually lost), `recovered: false` when the whole chain was
+   * exhausted and this window of the recording has no transcript.
+   */
+  onDegraded?: (event: SttDegradationEvent) => void;
 }
 
 /**
@@ -88,6 +96,14 @@ class FallbackSttSession implements SttSession {
         this.#index = i;
         this.#active = session;
         this.handlers.onProviderChange?.(provider.name);
+        if (reason) {
+          this.handlers.onDegraded?.({
+            provider: reason.provider,
+            kind: reason.kind,
+            at: Date.now(),
+            recovered: true,
+          });
+        }
         return;
       } catch (error) {
         lastError = toSttError(provider.name, error);
@@ -98,17 +114,35 @@ class FallbackSttSession implements SttSession {
 
     this.#index = this.providers.length - 1;
     this.#active = null;
+    this.handlers.onDegraded?.({
+      provider: lastError.provider,
+      kind: lastError.kind,
+      at: Date.now(),
+      recovered: false,
+    });
     throw lastError;
   }
 
   /** Async errors reported by a live session — failover happens on the next chunk. */
   #handleSessionError(error: SttError): void {
-    this.handlers.onError?.(error);
-    if (error.isRecoverable) {
-      this.#active = null;
-      void this.#advance(null).catch(() => {
-        // The chain is exhausted; the error was already surfaced via onError.
+    if (!error.isRecoverable) {
+      this.handlers.onError?.(error);
+      this.handlers.onDegraded?.({
+        provider: error.provider,
+        kind: error.kind,
+        at: Date.now(),
+        recovered: false,
       });
+      return;
     }
+
+    this.#active = null;
+    // Passing the error through (rather than null) lets #advance both
+    // surface it via onError and report the degradation event once it
+    // knows whether the failover actually recovered.
+    void this.#advance(error).catch(() => {
+      // The chain is exhausted; the error was already surfaced via onError
+      // and onDegraded from inside #advance.
+    });
   }
 }
