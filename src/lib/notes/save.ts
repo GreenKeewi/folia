@@ -2,13 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FinalizedNote } from "@/lib/finalize/types";
 import type { StructuredBlock } from "@/components/record/types";
 import { formatTranscriptToBlocks } from "@/lib/structure/format";
-import type { NoteBlockDraft } from "@/lib/notes/types";
+import type { LostSegment, NoteBlockDraft } from "@/lib/notes/types";
 
 export interface SaveNoteInput {
   userId: string;
   transcript: string;
   blocks: StructuredBlock[];
   finalizedNote: FinalizedNote;
+  /** Windows where the STT fallback chain was exhausted mid-recording; flows onto the saved transcript block. */
+  lostSegments?: LostSegment[];
   durationSeconds?: number;
   /**
    * Storage path (`<uid>/<uuid>.webm`) of the full recording in the private
@@ -46,8 +48,17 @@ export async function saveFinalizedNote(
   supabase: SupabaseClient,
   input: SaveNoteInput,
 ): Promise<SaveNoteResult> {
-  const { userId, transcript, blocks, finalizedNote, durationSeconds, audioUrl, folderId, noteId: existingNoteId } =
-    input;
+  const {
+    userId,
+    transcript,
+    blocks,
+    finalizedNote,
+    lostSegments,
+    durationSeconds,
+    audioUrl,
+    folderId,
+    noteId: existingNoteId,
+  } = input;
 
   let noteId: string;
 
@@ -95,7 +106,7 @@ export async function saveFinalizedNote(
 
   const warnings: string[] = [];
 
-  const drafts = await formatTranscriptToBlocks({ transcript, blocks, finalizedNote });
+  const drafts = await formatTranscriptToBlocks({ transcript, blocks, finalizedNote, lostSegments });
   const blockRows = drafts.map((draft) => draftToRow(draft, noteId));
 
   if (blockRows.length > 0) {

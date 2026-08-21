@@ -283,6 +283,26 @@ describe("saveFinalizedNote", () => {
     expect(types).toEqual(["transcript"]);
   });
 
+  it("marks the transcript block lost and carries the lost ranges when the STT chain was exhausted", async () => {
+    const supabase = mockSupabase();
+
+    await saveFinalizedNote(supabase as never, {
+      userId: "user-1",
+      transcript: "hello world",
+      blocks: [],
+      finalizedNote: baseFinalizedNote({ todos: [], flashcards: null, summary: null }),
+      lostSegments: [{ start: 30, end: null, reason: "All transcription providers failed." }],
+    });
+
+    const transcriptRow = supabase.insertedBlocks.find(
+      (b) => (b as { type: string }).type === "transcript",
+    ) as { content: { status?: string; lostSegments?: unknown } };
+    expect(transcriptRow.content.status).toBe("lost");
+    expect(transcriptRow.content.lostSegments).toEqual([
+      { start: 30, end: null, reason: "All transcription providers failed." },
+    ]);
+  });
+
   it("updates the existing draft row instead of inserting when noteId is given", async () => {
     const supabase = mockSupabase({ draftUpdateRow: { id: "note-draft-1" } });
 

@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { StructuredBlock } from "@/components/record/types";
 import type { FinalizedNote } from "@/lib/finalize/types";
 import type { ChartPoint } from "@/lib/structure/detectors";
-import type { NoteBlockDraft } from "@/lib/notes/types";
+import type { LostSegment, NoteBlockDraft } from "@/lib/notes/types";
 
 /**
  * Structures a finished recording into `NoteBlock`s with a single Haiku 4.5
@@ -24,6 +24,8 @@ export interface FormatInput {
   /** Structured blocks already detected live, per utterance, during recording. Used as-is on fallback. */
   blocks: StructuredBlock[];
   finalizedNote: FinalizedNote;
+  /** Windows where the STT fallback chain was exhausted mid-recording, so this content is genuinely missing. */
+  lostSegments?: LostSegment[];
 }
 
 export interface FormatEnv {
@@ -228,7 +230,20 @@ export async function formatTranscriptToBlocks(
   }
 
   if (input.transcript.trim()) {
-    push({ type: "transcript", content: { text: input.transcript } });
+    const lostSegments = input.lostSegments ?? [];
+    push({
+      type: "transcript",
+      content:
+        lostSegments.length > 0
+          ? {
+              text: input.transcript,
+              status: "lost",
+              note:
+                "Part of this recording is missing — transcription stopped working for a stretch and couldn't recover in time.",
+              lostSegments,
+            }
+          : { text: input.transcript, status: "complete" },
+    });
   }
 
   if (input.finalizedNote.summary) {

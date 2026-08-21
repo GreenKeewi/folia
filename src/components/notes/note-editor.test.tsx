@@ -71,6 +71,41 @@ describe("NoteEditor", () => {
     );
   });
 
+  it("surfaces a lost-recording notice inline when the transcript block was marked lost", () => {
+    render(
+      <NoteEditor
+        note={{
+          ...NOTE,
+          blocks: [
+            {
+              id: "b1",
+              type: "transcript",
+              order: 0,
+              timestampStart: 5,
+              timestampEnd: 10,
+              content: {
+                text: "A derivative is a rate of change.",
+                status: "lost",
+                note: "We lost part of this recording — here's what we have.",
+                lostSegments: [{ start: 12, end: 40, reason: "All transcription providers failed." }],
+              },
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText("We lost part of this recording — here's what we have."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("does not show a lost-recording notice for a complete transcript block", () => {
+    render(<NoteEditor note={NOTE} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("renders the audio player gracefully with no audio_url", () => {
     render(<NoteEditor note={NOTE} />);
 
