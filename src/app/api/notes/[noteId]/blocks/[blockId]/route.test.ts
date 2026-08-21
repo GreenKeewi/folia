@@ -9,9 +9,13 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const updateNoteBlockContent = vi.fn();
-
 vi.mock("@/lib/notes/queries", () => ({
   updateNoteBlockContent: (...args: unknown[]) => updateNoteBlockContent(...args),
+}));
+
+const clearCachedSummaries = vi.fn();
+vi.mock("@/lib/notes/summaries", () => ({
+  clearCachedSummaries: (...args: unknown[]) => clearCachedSummaries(...args),
 }));
 
 import { PATCH } from "./route";
@@ -40,6 +44,7 @@ describe("PATCH /api/notes/[noteId]/blocks/[blockId]", () => {
     getCurrentUser.mockResolvedValue({ id: "user-1" });
     createServerSupabaseClient.mockResolvedValue({ client: true });
     updateNoteBlockContent.mockResolvedValue(undefined);
+    clearCachedSummaries.mockResolvedValue(undefined);
 
     const response = await PATCH(
       patchRequest(JSON.stringify({ content: { text: "hello" } })),
@@ -53,6 +58,37 @@ describe("PATCH /api/notes/[noteId]/blocks/[blockId]", () => {
       BLOCK_ID,
       { text: "hello" },
     );
+  });
+
+  it("invalidates cached summaries so an edited transcript never serves a stale one", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    createServerSupabaseClient.mockResolvedValue({ client: true });
+    updateNoteBlockContent.mockResolvedValue(undefined);
+    clearCachedSummaries.mockResolvedValue(undefined);
+
+    await PATCH(patchRequest(JSON.stringify({ content: { text: "edited" } })), params());
+
+    expect(clearCachedSummaries).toHaveBeenCalledWith({ client: true }, NOTE_ID);
+  });
+
+  it("still saves the block content even if invalidating the summary cache fails", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    createServerSupabaseClient.mockResolvedValue({ client: true });
+    updateNoteBlockContent.mockResolvedValue(undefined);
+    clearCachedSummaries.mockRejectedValue(new Error("db down"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const response = await PATCH(
+        patchRequest(JSON.stringify({ content: { text: "edited" } })),
+        params(),
+      );
+
+      expect(response.status).toBe(200);
+      expect(updateNoteBlockContent).toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it("returns 401 without a session", async () => {

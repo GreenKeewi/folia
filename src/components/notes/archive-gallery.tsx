@@ -88,7 +88,7 @@ export function ArchiveGallery({
                 key={note.id}
                 className="flex h-full flex-col rounded-2xl border border-border-default bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
               >
-                <p className="font-serif text-lg leading-snug text-stone-900">
+                <p className="line-clamp-2 min-w-0 break-words font-serif text-lg leading-snug text-stone-900">
                   {note.title || "Untitled note"}
                 </p>
                 {note.snippet && (

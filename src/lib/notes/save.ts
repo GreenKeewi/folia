@@ -106,6 +106,16 @@ export async function saveFinalizedNote(
 
   const warnings: string[] = [];
 
+  // Re-saving an existing note (a retry after a partial failure, or
+  // re-finalizing a draft) must not stack a second copy of its blocks/tags
+  // on top of ones a prior call already inserted — clear them first so this
+  // call is idempotent rather than additive. A fresh insert has no prior
+  // rows to clear, so this only runs on the update path.
+  if (existingNoteId) {
+    await supabase.from("note_blocks").delete().eq("note_id", noteId);
+    await supabase.from("tags").delete().eq("note_id", noteId);
+  }
+
   const drafts = await formatTranscriptToBlocks({ transcript, blocks, finalizedNote, lostSegments });
   const blockRows = drafts.map((draft) => draftToRow(draft, noteId));
 

@@ -18,22 +18,42 @@ describe("SettingsFormSection", () => {
   });
 
   it("renders the settings form with the initial retention value selected", () => {
-    render(<SettingsFormSection initialRetentionDays={30} />);
-    expect(screen.getByRole("radio", { checked: true })).toHaveAttribute(
-      "value",
-      "30",
+    render(
+      <SettingsFormSection
+        initialRetentionDays={30}
+        initialSummaryMode="detail"
+      />,
     );
+    expect(
+      screen.getByRole("radio", { name: "30 days", checked: true }),
+    ).toBeInTheDocument();
   });
 
-  it("PUTs the selected retention days to /api/settings on save", async () => {
+  it("renders the settings form with the initial summary mode selected", () => {
+    render(
+      <SettingsFormSection
+        initialRetentionDays={30}
+        initialSummaryMode="explainer"
+      />,
+    );
+    expect(
+      screen.getByRole("radio", { name: "Explainer", checked: true }),
+    ).toBeInTheDocument();
+  });
+
+  it("PUTs the selected retention days and summary mode to /api/settings on save", async () => {
     const user = userEvent.setup();
     vi.mocked(fetch).mockResolvedValue(jsonResponse(true));
 
-    render(<SettingsFormSection initialRetentionDays={30} />);
+    render(
+      <SettingsFormSection
+        initialRetentionDays={30}
+        initialSummaryMode="detail"
+      />,
+    );
 
-    const radios = screen.getAllByRole("radio");
-    const other = radios.find((r) => (r as HTMLInputElement).value !== "30");
-    if (other) await user.click(other);
+    await user.click(screen.getByRole("radio", { name: "90 days" }));
+    await user.click(screen.getByRole("radio", { name: "Short" }));
 
     await user.click(screen.getByRole("button", { name: /save/i }));
 
@@ -41,7 +61,8 @@ describe("SettingsFormSection", () => {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        archiveRetentionDays: Number((other as HTMLInputElement).value),
+        archiveRetentionDays: 90,
+        defaultSummaryMode: "short",
       }),
     });
   });
@@ -50,7 +71,12 @@ describe("SettingsFormSection", () => {
     const user = userEvent.setup();
     vi.mocked(fetch).mockResolvedValue(jsonResponse(false));
 
-    render(<SettingsFormSection initialRetentionDays={30} />);
+    render(
+      <SettingsFormSection
+        initialRetentionDays={30}
+        initialSummaryMode="detail"
+      />,
+    );
     await user.click(screen.getByRole("button", { name: /save/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

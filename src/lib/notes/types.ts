@@ -120,6 +120,9 @@ export interface NoteSummary {
   archivedAt: string | null;
 }
 
+/** `active`/`archived` are the steady states; `processing`/`failed` only apply to an uploaded note still being transcribed. */
+export type NoteProcessingStatus = "draft" | "active" | "empty" | "archived" | "processing" | "failed";
+
 export interface NoteDetail {
   id: string;
   title: string | null;
@@ -129,6 +132,8 @@ export interface NoteDetail {
   audioUrl: string | null;
   folderId: string | null;
   blocks: NoteBlock[];
+  status: NoteProcessingStatus;
+  processingError: string | null;
 }
 
 /** `numeric` columns arrive as strings over the wire; nulls stay null. */

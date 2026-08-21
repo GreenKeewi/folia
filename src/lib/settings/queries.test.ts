@@ -59,23 +59,37 @@ describe("getUserSettings", () => {
     vi.clearAllMocks();
   });
 
-  it("returns the stored retention days when a row exists", async () => {
-    const settings = builder(ok({ archive_retention_days: 90 }));
+  it("returns the stored retention days and summary mode when a row exists", async () => {
+    const settings = builder(
+      ok({ archive_retention_days: 90, default_summary_mode: "short" }),
+    );
 
     await expect(
       getUserSettings(client({ user_settings: settings }), "user-1"),
-    ).resolves.toEqual({ archiveRetentionDays: 90 });
+    ).resolves.toEqual({ archiveRetentionDays: 90, defaultSummaryMode: "short" });
 
-    expect(callsTo(settings, "select")).toEqual([["archive_retention_days"]]);
+    expect(callsTo(settings, "select")).toEqual([
+      ["archive_retention_days, default_summary_mode"],
+    ]);
     expect(callsTo(settings, "eq")).toEqual([["user_id", "user-1"]]);
   });
 
-  it("returns the default of 30 when no row exists yet", async () => {
+  it("returns the defaults of 30 days / detail mode when no row exists yet", async () => {
     const settings = builder(ok(null));
 
     await expect(
       getUserSettings(client({ user_settings: settings }), "user-1"),
-    ).resolves.toEqual({ archiveRetentionDays: 30 });
+    ).resolves.toEqual({ archiveRetentionDays: 30, defaultSummaryMode: "detail" });
+  });
+
+  it("defaults summary mode to detail when the column is null", async () => {
+    const settings = builder(
+      ok({ archive_retention_days: 30, default_summary_mode: null }),
+    );
+
+    await expect(
+      getUserSettings(client({ user_settings: settings }), "user-1"),
+    ).resolves.toEqual({ archiveRetentionDays: 30, defaultSummaryMode: "detail" });
   });
 
   it("throws when the query errors", async () => {
@@ -94,11 +108,18 @@ describe("updateUserSettings", () => {
     await expect(
       updateUserSettings(client({ user_settings: settings }), "user-1", {
         archiveRetentionDays: 7,
+        defaultSummaryMode: "explainer",
       }),
     ).resolves.toBeUndefined();
 
     expect(callsTo(settings, "upsert")).toEqual([
-      [{ user_id: "user-1", archive_retention_days: 7 }],
+      [
+        {
+          user_id: "user-1",
+          archive_retention_days: 7,
+          default_summary_mode: "explainer",
+        },
+      ],
     ]);
   });
 
@@ -108,6 +129,7 @@ describe("updateUserSettings", () => {
     await expect(
       updateUserSettings(client({ user_settings: settings }), "user-1", {
         archiveRetentionDays: 7,
+        defaultSummaryMode: "detail",
       }),
     ).rejects.toThrow("nope");
   });

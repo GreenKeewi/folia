@@ -239,11 +239,16 @@ function percentile(sorted: number[], p: number): number {
  * repeat views of the same note don't keep rewriting the column — unlike
  * `updated_at`, this is not trigger-maintained, because it must only be
  * set the first time, not on every note mutation.
+ *
+ * Returns whether the note had already been opened *before* this call, so
+ * callers can distinguish a first-ever view (opened_at was null) from a
+ * repeat view — used to pick the note page's default tab (Transcript on
+ * first view, Summary on a repeat view).
  */
 export async function markNoteOpened(
   supabase: SupabaseClient,
   noteId: string,
-): Promise<void> {
+): Promise<{ alreadyOpened: boolean }> {
   const { data, error } = await supabase
     .from("notes")
     .select("opened_at")
@@ -251,7 +256,8 @@ export async function markNoteOpened(
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  if (!data || (data as { opened_at: string | null }).opened_at) return;
+  const alreadyOpened = Boolean(data && (data as { opened_at: string | null }).opened_at);
+  if (!data || alreadyOpened) return { alreadyOpened };
 
   const { error: updateError } = await supabase
     .from("notes")
@@ -259,6 +265,7 @@ export async function markNoteOpened(
     .eq("id", noteId);
 
   if (updateError) throw new Error(updateError.message);
+  return { alreadyOpened: false };
 }
 
 export interface SubjectOption {
@@ -333,7 +340,7 @@ export async function getNote(
     supabase
       .from("notes")
       .select(
-        "id, title, created_at, updated_at, duration_seconds, audio_url, folder_id",
+        "id, title, created_at, updated_at, duration_seconds, audio_url, folder_id, status, processing_error",
       )
       .eq("id", noteId)
       .maybeSingle(),
@@ -359,7 +366,92 @@ export async function getNote(
     audioUrl: await mintRecordingAudioUrl(supabase, row.audio_url),
     folderId: row.folder_id,
     blocks: ((blocks.data ?? []) as NoteBlockRow[]).map(toNoteBlock),
+    status: row.status,
+    processingError: row.processing_error,
   };
+}
+
+/**
+ * Creates a note row for an audio upload already in flight: the file has
+ * been accepted and is being written to storage/transcribed, so the note
+ * exists (and is navigable to) before that work finishes. Mirrors
+ * `createDraftNote`, but starts in `processing` rather than the recording
+ * flow's implicit default so the note page can show a processing view
+ * instead of the record dock.
+ *
+ * `placeholderTitle` (typically the uploaded filename, sans extension) is
+ * shown in the sidebar/gallery and note header while processing, so the
+ * note never reads as a bare "Untitled note" — `finalizeNote` overwrites it
+ * with the real AI-generated title once transcription/summarization finish.
+ *
+ * `durationSeconds`, when the client could measure it, drives the ETA shown
+ * on the processing view — it's provisional (client-measured, not yet
+ * derived from the finalized note) and gets overwritten by the real value
+ * once `saveFinalizedNote` runs.
+ */
+export async function createProcessingNote(
+  supabase: SupabaseClient,
+  userId: string,
+  placeholderTitle: string | null = null,
+  durationSeconds: number | null = null,
+): Promise<{ id: string }> {
+  const { data, error } = await supabase
+    .from("notes")
+    .insert({
+      user_id: userId,
+      title: placeholderTitle,
+      duration_seconds: durationSeconds,
+      audio_url: null,
+      folder_id: null,
+      status: "processing",
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not create that note.");
+  }
+
+  return { id: (data as { id: string }).id };
+}
+
+export async function setNoteAudioPath(
+  supabase: SupabaseClient,
+  noteId: string,
+  audioPath: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("notes")
+    .update({ audio_url: audioPath })
+    .eq("id", noteId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function markNoteProcessingFailed(
+  supabase: SupabaseClient,
+  noteId: string,
+  message: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("notes")
+    .update({ status: "failed", processing_error: message })
+    .eq("id", noteId);
+
+  if (error) throw new Error(error.message);
+}
+
+/** Resets a failed upload back to `processing` so its background job can be re-run. */
+export async function resetNoteProcessing(
+  supabase: SupabaseClient,
+  noteId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("notes")
+    .update({ status: "processing", processing_error: null })
+    .eq("id", noteId);
+
+  if (error) throw new Error(error.message);
 }
 
 export async function updateNoteBlockContent(
@@ -496,6 +588,8 @@ interface RawNoteDetail {
   duration_seconds: number | null;
   audio_url: string | null;
   folder_id: string | null;
+  status: NoteDetail["status"];
+  processing_error: string | null;
 }
 
 interface RawFolder {

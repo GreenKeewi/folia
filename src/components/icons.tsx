@@ -266,6 +266,25 @@ export function IconRestore({ className }: { className?: string }) {
   );
 }
 
+/** An upward arrow into a tray — "upload", distinct from `IconRestore`'s wider tray by its narrower, file-picker-adjacent silhouette. */
+export function IconUpload({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className={className}
+    >
+      <path d="M8 10.5v-9M4.8 4.8 8 1.5l3.2 3.3" />
+      <path d="M2.5 10v2.9c0 .9.7 1.6 1.6 1.6h7.8c.9 0 1.6-.7 1.6-1.6V10" />
+    </svg>
+  );
+}
+
 export function IconPlay({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden className={className}>

@@ -61,7 +61,9 @@ function envFromProcess(): LlmEnv {
 const SYSTEM_PROMPT =
   "You write concise, faithful metadata for voice-note transcripts. " +
   "Use only information present in the transcript. Never invent facts. " +
-  "Respond with the requested format only — no preamble, no explanation.";
+  "Always respond in the same language as the transcript itself — never " +
+  "translate it or switch languages. Do not repeat the same word or phrase " +
+  "back to back. Respond with the requested format only — no preamble, no explanation.";
 
 const TITLE_INSTRUCTION =
   "Write a short title naming the main topic of this transcript. " +

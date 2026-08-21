@@ -46,6 +46,8 @@ function mockSupabase({
   const insertedSubjects: unknown[] = [];
   const noteUpdates: unknown[] = [];
   const draftUpdates: unknown[] = [];
+  const deletedBlocksFor: unknown[] = [];
+  const deletedTagsFor: unknown[] = [];
 
   const from = vi.fn((table: string) => {
     if (table === "notes") {
@@ -95,6 +97,12 @@ function mockSupabase({
           insertedBlocks.push(...rows);
           return blocksError ? { error: blocksError } : { error: null };
         },
+        delete: () => ({
+          eq: async (...args: unknown[]) => {
+            deletedBlocksFor.push(args);
+            return { error: null };
+          },
+        }),
       };
     }
     if (table === "tags") {
@@ -103,6 +111,12 @@ function mockSupabase({
           insertedTags.push(...rows);
           return tagsError ? { error: tagsError } : { error: null };
         },
+        delete: () => ({
+          eq: async (...args: unknown[]) => {
+            deletedTagsFor.push(args);
+            return { error: null };
+          },
+        }),
       };
     }
     if (table === "subjects") {
@@ -132,7 +146,16 @@ function mockSupabase({
     throw new Error(`Unexpected table ${table}`);
   });
 
-  return { from, insertedBlocks, insertedTags, insertedSubjects, noteUpdates, draftUpdates };
+  return {
+    from,
+    insertedBlocks,
+    insertedTags,
+    insertedSubjects,
+    noteUpdates,
+    draftUpdates,
+    deletedBlocksFor,
+    deletedTagsFor,
+  };
 }
 
 describe("saveFinalizedNote", () => {
@@ -327,6 +350,38 @@ describe("saveFinalizedNote", () => {
         (b) => (b as { note_id: string }).note_id === "note-draft-1",
       ),
     ).toBe(true);
+  });
+
+  it("clears prior blocks/tags before re-inserting when updating an existing note", async () => {
+    const supabase = mockSupabase({ draftUpdateRow: { id: "note-draft-1" } });
+
+    await saveFinalizedNote(supabase as never, {
+      userId: "user-1",
+      transcript: "hello world",
+      blocks: [],
+      finalizedNote: baseFinalizedNote(),
+      noteId: "note-draft-1",
+    });
+
+    // The whole point: a retry that re-runs saveFinalizedNote for the same
+    // noteId must not stack a second copy of blocks/tags on top of ones a
+    // prior (partially-successful) call already inserted.
+    expect(supabase.deletedBlocksFor).toEqual([["note_id", "note-draft-1"]]);
+    expect(supabase.deletedTagsFor).toEqual([["note_id", "note-draft-1"]]);
+  });
+
+  it("does not attempt to clear blocks/tags on a fresh insert (nothing to clear)", async () => {
+    const supabase = mockSupabase();
+
+    await saveFinalizedNote(supabase as never, {
+      userId: "user-1",
+      transcript: "hello world",
+      blocks: [],
+      finalizedNote: baseFinalizedNote(),
+    });
+
+    expect(supabase.deletedBlocksFor).toHaveLength(0);
+    expect(supabase.deletedTagsFor).toHaveLength(0);
   });
 
   it("throws SaveNoteError when the draft update fails", async () => {

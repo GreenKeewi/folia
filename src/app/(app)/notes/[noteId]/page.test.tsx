@@ -9,10 +9,16 @@ const getNoteMock = vi.fn(async (..._args: unknown[]) => ({
   durationSeconds: 60,
   audioUrl: null,
   folderId: null,
+  status: "active",
+  processingError: null,
   blocks: [],
 }));
-const markNoteOpenedMock = vi.fn(async (..._args: unknown[]) => {});
+const markNoteOpenedMock = vi.fn(async (..._args: unknown[]) => ({ alreadyOpened: false }));
 const getCurrentUserMock = vi.fn(async (..._args: unknown[]) => ({ id: "user-1", email: "a@b.com" }));
+const getUserSettingsMock = vi.fn(async (..._args: unknown[]) => ({
+  archiveRetentionDays: 30,
+  defaultSummaryMode: "detail",
+}));
 
 vi.mock("@/lib/notes/queries", () => ({
   getNote: (...args: unknown[]) => getNoteMock(...args),
@@ -21,6 +27,9 @@ vi.mock("@/lib/notes/queries", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({})),
   getCurrentUser: (...args: unknown[]) => getCurrentUserMock(...args),
+}));
+vi.mock("@/lib/settings/queries", () => ({
+  getUserSettings: (...args: unknown[]) => getUserSettingsMock(...args),
 }));
 const noteEditorPageMock = vi.fn((..._args: unknown[]) => null);
 vi.mock("@/components/notes/note-editor-page", () => ({
@@ -48,6 +57,36 @@ describe("Note detail page", () => {
 
     expect(noteEditorPageMock).toHaveBeenCalledWith(
       expect.objectContaining({ recordMode: true }),
+      undefined,
+    );
+  });
+
+  it("defaults to the Transcript tab on a first-ever view", async () => {
+    markNoteOpenedMock.mockResolvedValueOnce({ alreadyOpened: false });
+    render(
+      await NotePage({
+        params: Promise.resolve({ noteId: "note-1" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+
+    expect(noteEditorPageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultTab: "transcript" }),
+      undefined,
+    );
+  });
+
+  it("defaults to the Summary tab on a repeat view", async () => {
+    markNoteOpenedMock.mockResolvedValueOnce({ alreadyOpened: true });
+    render(
+      await NotePage({
+        params: Promise.resolve({ noteId: "note-1" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+
+    expect(noteEditorPageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultTab: "summary" }),
       undefined,
     );
   });

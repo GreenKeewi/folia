@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const updateSession = vi.fn(async () => new Response(null, { status: 200 }));
+const updateSession = vi.fn(async (_request: NextRequest) => new Response(null, { status: 200 }));
 
 vi.mock("@/lib/supabase/proxy", () => ({
   updateSession: (request: NextRequest) => updateSession(request),

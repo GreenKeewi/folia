@@ -26,7 +26,10 @@ export default async function SettingsPage() {
         <p className="mt-2 text-sm text-stone-500">Signed in as {user.email}</p>
 
         <div className="mt-8">
-          <SettingsFormSection initialRetentionDays={settings.archiveRetentionDays} />
+          <SettingsFormSection
+            initialRetentionDays={settings.archiveRetentionDays}
+            initialSummaryMode={settings.defaultSummaryMode}
+          />
         </div>
 
         <div className="mt-10 border-t border-border-default pt-6">

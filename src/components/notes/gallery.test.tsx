@@ -15,6 +15,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/notes/client", () => ({
   requestCreateDraftNote: (...args: unknown[]) => requestCreateDraftNoteMock(...args),
+  requestUploadAudio: vi.fn(),
 }));
 
 const NOTE: NoteSummary = {
@@ -74,6 +75,13 @@ describe("NotesGallery", () => {
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/notes/note-draft?record=1"),
     );
+  });
+
+  it("shows an Upload audio button beside New note", () => {
+    render(
+      <NotesGallery initialNotes={[NOTE]} folders={[]} subjects={[]} filters={NO_FILTERS} />,
+    );
+    expect(screen.getByRole("button", { name: /upload audio/i })).toBeInTheDocument();
   });
 
   it("triggers a search query as the user types", async () => {
