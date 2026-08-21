@@ -154,6 +154,61 @@ describe("startSttSession fallback chain", () => {
     expect(primary.sent).toEqual([]);
   });
 
+  it("reports a recovered degradation event when a mid-session failover succeeds", async () => {
+    const primary = fakeProvider("speechmatics");
+    const groqFree = fakeProvider("groq-free");
+    const onDegraded = vi.fn();
+    const session = await startSttSession([primary, groqFree], { onDegraded });
+
+    primary.emitError(
+      new SttError("speechmatics", "rate-limited", "hourly cap reached"),
+    );
+    await vi.waitFor(() => expect(groqFree.start).toHaveBeenCalled());
+
+    expect(onDegraded).toHaveBeenCalledTimes(1);
+    expect(onDegraded).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "speechmatics",
+        kind: "rate-limited",
+        recovered: true,
+      }),
+    );
+    void session;
+  });
+
+  it("reports an unrecovered degradation event when the whole chain is exhausted", async () => {
+    const onDegraded = vi.fn();
+
+    await expect(
+      startSttSession(
+        [
+          fakeProvider("speechmatics", "unavailable"),
+          fakeProvider("groq-free", "quota-exhausted"),
+          fakeProvider("groq-paid", "rate-limited"),
+        ],
+        { onDegraded },
+      ),
+    ).rejects.toMatchObject({ provider: "groq-paid" });
+
+    expect(onDegraded).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "groq-paid",
+        kind: "rate-limited",
+        recovered: false,
+      }),
+    );
+  });
+
+  it("does not report a degradation event for the initial provider selection at startup", async () => {
+    const primary = fakeProvider("speechmatics", "unavailable");
+    const groqFree = fakeProvider("groq-free");
+    const onDegraded = vi.fn();
+
+    await startSttSession([primary, groqFree], { onDegraded });
+
+    expect(onDegraded).not.toHaveBeenCalled();
+  });
+
   it("drops audio silently after stop instead of reopening a provider", async () => {
     const primary = fakeProvider("speechmatics");
     const groqFree = fakeProvider("groq-free");

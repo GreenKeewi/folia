@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/app-header";
 import { StructuredBlockView } from "@/components/record/blocks";
 import { FinalizedNoteView } from "@/components/record/finalized-note";
 import { RecordingDock } from "@/components/record/recording-dock";
+import { SttStatusBanner } from "@/components/record/stt-status-banner";
 import {
   useRecordingSession,
   type RecordingSessionOptions,
@@ -60,6 +61,7 @@ export function NoteRecordingView({
     summary,
     levels,
     error,
+    sttNotice,
     finalizeStatus,
     finalizedNote,
     finalizeError,
@@ -173,6 +175,8 @@ export function NoteRecordingView({
           {error}
         </p>
       )}
+
+      <SttStatusBanner notice={sttNotice} />
 
       <div className="flex-1">
         {!hasContent && status === "idle" && (

@@ -42,8 +42,31 @@ export interface SummaryContent {
   sections?: StudyGuideSection[];
 }
 
+/** One window of the recording where transcription broke down entirely. */
+export interface LostSegment {
+  /** Seconds elapsed since recording start. */
+  start: number;
+  /** Seconds elapsed since recording start, or null when the loss ran to the end of the recording. */
+  end: number | null;
+  reason: string;
+}
+
+/**
+ * The transcript block carries its own honesty flag: `status` is omitted or
+ * `"complete"` when nothing went wrong, `"lost"` when one or more STT
+ * providers were exhausted mid-recording and that window's audio has no
+ * transcript. `lostSegments` gives the concrete ranges; `note` is a short
+ * user-facing explanation to show alongside the transcript.
+ */
+export interface TranscriptContent {
+  text: string;
+  status?: "complete" | "degraded" | "lost";
+  note?: string;
+  lostSegments?: LostSegment[];
+}
+
 export type NoteBlockContent =
-  | { text: string }
+  | TranscriptContent
   | { items: NoteTodo[] }
   | { source: string }
   | { title?: string; points: ChartPoint[] }
@@ -59,7 +82,7 @@ interface BlockShape<TType extends NoteBlockType, TContent> {
 }
 
 export type NoteBlockDraft =
-  | BlockShape<"transcript", { text: string }>
+  | BlockShape<"transcript", TranscriptContent>
   | BlockShape<"summary", SummaryContent>
   | BlockShape<"todo", { items: NoteTodo[] }>
   | BlockShape<"formula", { source: string }>

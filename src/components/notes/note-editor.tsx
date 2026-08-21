@@ -370,6 +370,17 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.transcript}>
         {heading}
+        {block.content.status === "lost" && (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3"
+          >
+            <p className="text-sm text-amber-900">
+              {block.content.note ??
+                "We lost part of this recording — here's what we have."}
+            </p>
+          </div>
+        )}
         <div className="mt-2 flex items-start gap-3">
           {block.timestampStart !== null && (
             <button
