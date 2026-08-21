@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const createClient = vi.fn(() => ({ kind: "service-role" }));
-const getAll = vi.fn(() => []);
+const createClient = vi.fn((_url: string, _key: string, _options: unknown) => ({
+  kind: "service-role",
+}));
+const getAll = vi.fn((): { name: string; value: string }[] => []);
 const cookieSet = vi.fn();
 const cookies = vi.fn(async () => ({ getAll, set: cookieSet }));
 const getUser = vi.fn();
@@ -18,8 +20,11 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 vi.mock("@supabase/ssr", () => ({
-  createServerClient: (url: string, key: string, options: unknown) =>
-    createServerClient(url, key, options),
+  createServerClient: (
+    url: string,
+    key: string,
+    options: { cookies: { getAll: () => unknown[]; setAll: (c: unknown[]) => void } },
+  ) => createServerClient(url, key, options),
 }));
 
 vi.mock("next/headers", () => ({

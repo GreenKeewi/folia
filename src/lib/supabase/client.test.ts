@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const createBrowserClient = vi.fn(() => ({ mocked: true }));
+const createBrowserClient = vi.fn((_url: string, _key: string) => ({ mocked: true }));
 
 vi.mock("@supabase/ssr", () => ({
   createBrowserClient: (url: string, key: string) => createBrowserClient(url, key),

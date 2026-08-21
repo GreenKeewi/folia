@@ -16,9 +16,10 @@ const NOTES: NoteSummary[] = [
     title: "Lecture 3",
     snippet: null,
     createdAt: "2026-08-01T00:00:00Z",
-    updatedAt: "2026-08-01T00:00:00Z",
     archivedAt: "2026-08-02T00:00:00Z",
-  } as NoteSummary,
+    durationSeconds: null,
+    folderId: null,
+  },
 ];
 
 describe("ArchivePageClient", () => {

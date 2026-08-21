@@ -97,7 +97,7 @@ const WORK_USE_CASE = {
       label: "Structured Summary",
       content: (
         <p className="mt-2 font-note text-[14.5px] leading-relaxed text-stone-600 italic border-l-2 border-sage-300 pl-3">
-          "The team discussed telemetry synchronization blocks. Amit is tasked with the wiki rollout documentation while Sarah tracks the demo release scheduled for Tuesday."
+          &ldquo;The team discussed telemetry synchronization blocks. Amit is tasked with the wiki rollout documentation while Sarah tracks the demo release scheduled for Tuesday.&rdquo;
         </p>
       ),
     },
@@ -482,7 +482,7 @@ export function LandingPage() {
                   Frequently Answered
                 </h2>
                 <p className="mt-3 text-sm text-stone-500">
-                  Everything you need to know about Folia's in-browser voice note platform.
+                  Everything you need to know about Folia&apos;s in-browser voice note platform.
                 </p>
               </div>
 
@@ -534,7 +534,7 @@ export function LandingPage() {
               Be there when it opens.
             </h2>
             <p className="mt-4 text-sm text-stone-500">
-              We're letting invitees in progressively. Drop your email below to reserve your free spot.
+              We&apos;re letting invitees in progressively. Drop your email below to reserve your free spot.
             </p>
             <div className="mx-auto mt-8 max-w-md">
               <WaitlistForm />
