@@ -89,11 +89,24 @@ export async function POST(request: Request) {
     return Response.json({ error: validation.error }, { status });
   }
 
+  // Client-measured, best-effort (see readAudioDuration in
+  // upload-audio-button.tsx) — used only to show an ETA on the processing
+  // view, so an absent/invalid value just means no ETA rather than an error.
+  const durationField = form.get("durationSeconds");
+  const parsedDuration = typeof durationField === "string" ? Number(durationField) : NaN;
+  const durationSeconds =
+    Number.isFinite(parsedDuration) && parsedDuration > 0 ? Math.round(parsedDuration) : null;
+
   const supabase = await createServerSupabaseClient();
 
   let noteId: string;
   try {
-    const created = await createProcessingNote(supabase, user.id, titleFromFilename(filename));
+    const created = await createProcessingNote(
+      supabase,
+      user.id,
+      titleFromFilename(filename),
+      durationSeconds,
+    );
     noteId = created.id;
   } catch (error) {
     console.error("Upload note creation failed", error);
@@ -103,6 +116,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const uploadFilename = `upload.${validation.extension}`;
+  // Start transcription (and the subjects lookup it needs) alongside the
+  // storage write rather than after it finishes — both only need the
+  // in-memory `file`, so there's no reason to serialize them. This roughly
+  // overlaps Groq's transcription time with the Storage upload time instead
+  // of paying for both back-to-back, which is the single biggest lever on
+  // how long "Transcribing…" stays on screen for a long file. If the
+  // storage write ends up failing below, these settle in the background and
+  // are discarded (`void`/`.catch` — nothing awaits them in that path).
+  const transcriptPromise = transcribeAudioFile(file, uploadFilename);
+  const subjectsPromise = listSubjectLabels(supabase).then((rows) => rows.map((s) => s.label));
+
   const path = `${user.id}/${crypto.randomUUID()}.${validation.extension}`;
   const { error: storageError } = await supabase.storage
     .from(RECORDING_AUDIO_BUCKET)
@@ -111,6 +136,8 @@ export async function POST(request: Request) {
   if (storageError) {
     console.error("Upload storage write failed", storageError);
     await deleteNote(supabase, noteId).catch(() => {});
+    transcriptPromise.catch(() => {});
+    subjectsPromise.catch(() => {});
     return Response.json(
       { error: "We couldn't upload that file. Please try again." },
       { status: 502 },
@@ -122,6 +149,8 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Upload audio path save failed", error);
     await deleteNote(supabase, noteId).catch(() => {});
+    transcriptPromise.catch(() => {});
+    subjectsPromise.catch(() => {});
     return Response.json(
       { error: "We couldn't upload that file. Please try again." },
       { status: 500 },
@@ -133,8 +162,8 @@ export async function POST(request: Request) {
       supabase,
       userId: user.id,
       noteId,
-      file,
-      filename: `upload.${validation.extension}`,
+      transcriptPromise,
+      subjectsPromise,
     }),
   );
 
@@ -145,8 +174,9 @@ interface ProcessUploadInput {
   supabase: SupabaseClient;
   userId: string;
   noteId: string;
-  file: Blob;
-  filename: string;
+  /** Already in flight — started alongside the storage write (or, on retry, the storage download) so it isn't paid for serially. */
+  transcriptPromise: Promise<string>;
+  subjectsPromise: Promise<string[]>;
 }
 
 /**
@@ -160,11 +190,11 @@ export async function processUpload({
   supabase,
   userId,
   noteId,
-  file,
-  filename,
+  transcriptPromise,
+  subjectsPromise,
 }: ProcessUploadInput): Promise<void> {
   try {
-    const transcript = await transcribeAudioFile(file, filename);
+    const transcript = await transcriptPromise;
 
     if (!transcript.trim()) {
       await markNoteProcessingFailed(
@@ -175,7 +205,7 @@ export async function processUpload({
       return;
     }
 
-    const existingSubjects = (await listSubjectLabels(supabase)).map((s) => s.label);
+    const existingSubjects = await subjectsPromise;
     const finalizedNote = await finalizeNote(
       { transcript, blocks: [], todos: [], existingSubjects },
       resolveFinalizeOverrides(),

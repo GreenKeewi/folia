@@ -563,4 +563,12 @@ describe("createProcessingNote", () => {
 
     expect(callsTo(notes, "insert")[0][0]).toHaveProperty("title", null);
   });
+
+  it("stores the client-measured duration when given", async () => {
+    const notes = builder(ok({ id: "note-upload-3" }));
+
+    await createProcessingNote(client({ notes }), "user-1", "Lecture 4", 961);
+
+    expect(callsTo(notes, "insert")[0][0]).toHaveProperty("duration_seconds", 961);
+  });
 });

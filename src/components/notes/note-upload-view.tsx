@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import {
@@ -12,6 +13,31 @@ import {
 import type { NoteDetail } from "@/lib/notes/types";
 
 const POLL_INTERVAL_MS = 2500;
+
+/**
+ * Rough ETA heuristic: Groq's Whisper transcription runs far faster than
+ * real-time, so the dominant costs are fixed overhead (storage/network
+ * round trips, the title/summary LLM call) plus a small per-minute-of-audio
+ * factor. Deliberately conservative (overestimates rather than under, so it
+ * reads as "done early" more often than "still not done") — this is a
+ * rough expectation-setter, not a promise.
+ */
+function estimateEtaSeconds(durationSeconds: number): number {
+  return Math.round(20 + durationSeconds * 0.12);
+}
+
+function formatEta(seconds: number): string {
+  if (seconds < 90) return `about ${Math.round(seconds / 5) * 5 || 15} seconds`;
+  const minutes = Math.round(seconds / 30) / 2;
+  return `about ${minutes % 1 === 0 ? minutes : minutes.toFixed(1)} minute${minutes === 1 ? "" : "s"}`;
+}
+
+function formatElapsed(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}m ${rest}s`;
+}
 
 /**
  * Shown at `/notes/[id]` while an uploaded note's audio is still being
@@ -30,10 +56,21 @@ export function NoteUploadView({ note }: { note: NoteDetail }) {
   const [deleting, setDeleting] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const statusRef = useRef(status.status);
   useEffect(() => {
     statusRef.current = status.status;
+  }, [status.status]);
+
+  useEffect(() => {
+    if (status.status !== "processing") return;
+    const start = Date.now();
+    // Don't reset the counter synchronously here (react-hooks/set-state-in-effect) —
+    // the first tick below lands within a second and self-corrects to 0/1,
+    // which reads fine even on a retry where a stale count briefly lingers.
+    const tick = setInterval(() => setElapsedSeconds(Math.round((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(tick);
   }, [status.status]);
 
   useEffect(() => {
@@ -153,7 +190,16 @@ export function NoteUploadView({ note }: { note: NoteDetail }) {
             Transcribing your upload…
           </p>
           <p className="mt-3 text-center text-sm text-stone-400/80">
-            This note will fill in automatically — feel free to leave this page.
+            {note.durationSeconds
+              ? `Usually takes ${formatEta(estimateEtaSeconds(note.durationSeconds))} for a file this length.`
+              : "This can take a little while for longer files."}
+            {" "}
+            <span className="tabular-nums">{formatElapsed(elapsedSeconds)} elapsed.</span>
+          </p>
+          <p className="mt-1 text-center text-sm text-stone-400/80">
+            This note fills in automatically in the background — you can switch tabs, close this
+            tab, or head to <Link href="/notes" className="underline underline-offset-2">/notes</Link> and
+            it will keep going without you.
           </p>
         </div>
       )}

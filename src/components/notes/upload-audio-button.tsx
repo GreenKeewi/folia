@@ -13,6 +13,38 @@ export interface UploadAudioButtonProps {
 }
 
 /**
+ * Reads a local audio file's duration via a throwaway `<audio>` element.
+ * Best-effort and deliberately capped short: metadata for a local file
+ * loads near-instantly in every real browser, so this exists only to catch
+ * the rare codec that never fires `loadedmetadata` — it must never become a
+ * meaningful delay before the actual upload starts. Callers treat `null` as
+ * "unknown" rather than an error; the upload proceeds either way, just
+ * without an ETA on the processing view.
+ */
+function readAudioDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    const cleanup = () => URL.revokeObjectURL(url);
+    const timeout = setTimeout(() => {
+      cleanup();
+      resolve(null);
+    }, 800);
+    audio.addEventListener("loadedmetadata", () => {
+      clearTimeout(timeout);
+      cleanup();
+      resolve(Number.isFinite(audio.duration) ? audio.duration : null);
+    });
+    audio.addEventListener("error", () => {
+      clearTimeout(timeout);
+      cleanup();
+      resolve(null);
+    });
+    audio.src = url;
+  });
+}
+
+/**
  * Headless file-picker + upload trigger shared by the sidebar and the
  * `/notes` gallery header, so both "Upload audio" buttons go through the
  * same validation and navigation behavior without duplicating it. Renders
@@ -47,7 +79,8 @@ export function UploadAudioButton({
     setError(null);
     setUploading(true);
     try {
-      const { noteId } = await requestUpload(file);
+      const durationSeconds = await readAudioDuration(file);
+      const { noteId } = await requestUpload(file, durationSeconds);
       router.push(`/notes/${noteId}`);
     } catch (uploadError) {
       setError(

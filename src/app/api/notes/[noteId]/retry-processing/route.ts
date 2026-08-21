@@ -1,7 +1,8 @@
 import { after } from "next/server";
 import { createServerSupabaseClient, getCurrentUser } from "@/lib/supabase/server";
-import { resetNoteProcessing } from "@/lib/notes/queries";
+import { listSubjectLabels, resetNoteProcessing } from "@/lib/notes/queries";
 import { RECORDING_AUDIO_BUCKET } from "@/lib/audio/upload";
+import { transcribeAudioFile } from "@/lib/stt/transcribe-file";
 import { processUpload } from "@/app/api/notes/upload/route";
 
 export const dynamic = "force-dynamic";
@@ -60,13 +61,18 @@ export async function POST(
   await resetNoteProcessing(supabase, noteId);
 
   const filename = row.audio_url.split("/").pop() ?? "upload";
+  // Same overlap as the initial upload: start transcription immediately
+  // rather than waiting until after() fires.
+  const transcriptPromise = transcribeAudioFile(fileData, filename);
+  const subjectsPromise = listSubjectLabels(supabase).then((rows) => rows.map((s) => s.label));
+
   after(() =>
     processUpload({
       supabase,
       userId: user.id,
       noteId,
-      file: fileData,
-      filename,
+      transcriptPromise,
+      subjectsPromise,
     }),
   );
 

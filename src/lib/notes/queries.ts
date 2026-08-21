@@ -383,18 +383,24 @@ export async function getNote(
  * shown in the sidebar/gallery and note header while processing, so the
  * note never reads as a bare "Untitled note" — `finalizeNote` overwrites it
  * with the real AI-generated title once transcription/summarization finish.
+ *
+ * `durationSeconds`, when the client could measure it, drives the ETA shown
+ * on the processing view — it's provisional (client-measured, not yet
+ * derived from the finalized note) and gets overwritten by the real value
+ * once `saveFinalizedNote` runs.
  */
 export async function createProcessingNote(
   supabase: SupabaseClient,
   userId: string,
   placeholderTitle: string | null = null,
+  durationSeconds: number | null = null,
 ): Promise<{ id: string }> {
   const { data, error } = await supabase
     .from("notes")
     .insert({
       user_id: userId,
       title: placeholderTitle,
-      duration_seconds: null,
+      duration_seconds: durationSeconds,
       audio_url: null,
       folder_id: null,
       status: "processing",

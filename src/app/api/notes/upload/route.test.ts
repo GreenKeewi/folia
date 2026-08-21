@@ -203,7 +203,12 @@ describe("POST /api/notes/upload", () => {
     // filename (comes back as "blob") even for small files — see the
     // size-cap test's comment above — so only assert the third arg is a
     // string placeholder title, not its exact derived value.
-    expect(createProcessingNote).toHaveBeenCalledWith(supabase, "user-1", expect.any(String));
+    expect(createProcessingNote).toHaveBeenCalledWith(
+      supabase,
+      "user-1",
+      expect.any(String),
+      null,
+    );
     expect(supabase.__upload).toHaveBeenCalled();
     expect(setNoteAudioPath).toHaveBeenCalledWith(supabase, "note-1", expect.stringContaining("user-1/"));
     expect(transcribeAudioFile).toHaveBeenCalled();
@@ -215,6 +220,101 @@ describe("POST /api/notes/upload", () => {
       supabase,
       expect.objectContaining({ userId: "user-1", noteId: "note-1" }),
     );
+  });
+
+  it("passes a client-measured durationSeconds field through to createProcessingNote", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const supabase = makeSupabase();
+    createServerSupabaseClient.mockResolvedValue(supabase);
+    createProcessingNote.mockResolvedValue({ id: "note-1" });
+    setNoteAudioPath.mockResolvedValue(undefined);
+    transcribeAudioFile.mockResolvedValue("Hello, this is the transcript.");
+    listSubjectLabels.mockResolvedValue([]);
+    finalizeNote.mockResolvedValue({ title: "Lecture", summary: "s", tags: [], todos: [] });
+    saveFinalizedNote.mockResolvedValue({ noteId: "note-1", warnings: [] });
+    (supabase as unknown as { from: unknown }).from = vi.fn(() => ({
+      update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+    }));
+
+    const form = new FormData();
+    form.append("file", mp3File());
+    form.append("durationSeconds", "960.7");
+    const request = new Request("http://localhost/api/notes/upload", {
+      method: "POST",
+      body: form,
+    });
+
+    await POST(request);
+
+    expect(createProcessingNote).toHaveBeenCalledWith(supabase, "user-1", expect.any(String), 961);
+  });
+
+  it("ignores a garbage durationSeconds field rather than erroring", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    const supabase = makeSupabase();
+    createServerSupabaseClient.mockResolvedValue(supabase);
+    createProcessingNote.mockResolvedValue({ id: "note-1" });
+    setNoteAudioPath.mockResolvedValue(undefined);
+    transcribeAudioFile.mockResolvedValue("Hello, this is the transcript.");
+    listSubjectLabels.mockResolvedValue([]);
+    finalizeNote.mockResolvedValue({ title: "Lecture", summary: "s", tags: [], todos: [] });
+    saveFinalizedNote.mockResolvedValue({ noteId: "note-1", warnings: [] });
+    (supabase as unknown as { from: unknown }).from = vi.fn(() => ({
+      update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+    }));
+
+    const form = new FormData();
+    form.append("file", mp3File());
+    form.append("durationSeconds", "not-a-number");
+    const request = new Request("http://localhost/api/notes/upload", {
+      method: "POST",
+      body: form,
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(200);
+    expect(createProcessingNote).toHaveBeenCalledWith(supabase, "user-1", expect.any(String), null);
+  });
+
+  it("starts transcription alongside the storage write instead of waiting for it to finish", async () => {
+    getCurrentUser.mockResolvedValue({ id: "user-1" });
+    createProcessingNote.mockResolvedValue({ id: "note-1" });
+    setNoteAudioPath.mockResolvedValue(undefined);
+    listSubjectLabels.mockResolvedValue([]);
+    transcribeAudioFile.mockResolvedValue("Hello, this is the transcript.");
+    finalizeNote.mockResolvedValue({ title: "Lecture", summary: "s", tags: [], todos: [] });
+    saveFinalizedNote.mockResolvedValue({ noteId: "note-1", warnings: [] });
+
+    // A storage upload that only resolves once we manually release it, so
+    // we can prove transcribeAudioFile was already invoked while the
+    // storage write was still pending — the whole point of running them in
+    // parallel rather than in sequence.
+    let releaseStorageUpload!: () => void;
+    const storageUpload = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          releaseStorageUpload = () => resolve({ error: null });
+        }),
+    );
+    const supabase = {
+      storage: { from: vi.fn(() => ({ upload: storageUpload })) },
+      from: vi.fn(() => ({ update: () => ({ eq: () => Promise.resolve({ error: null }) }) })),
+    };
+    createServerSupabaseClient.mockResolvedValue(supabase);
+
+    const responsePromise = POST(uploadRequest(mp3File()));
+
+    // Give the handler enough microtask turns to reach (and start) the
+    // storage upload without resolving it yet.
+    await vi.waitFor(() => {
+      expect(storageUpload).toHaveBeenCalled();
+    });
+
+    expect(transcribeAudioFile).toHaveBeenCalled();
+
+    releaseStorageUpload();
+    await responsePromise;
   });
 
   it("deletes the note and returns 502 when the storage write fails", async () => {

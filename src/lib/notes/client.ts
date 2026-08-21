@@ -90,12 +90,23 @@ export const requestCreateDraftNote: RequestCreateDraftNote = async () => {
 
 const UPLOAD_ERROR = "We couldn't upload that file. Please try again.";
 
-export type RequestUploadAudio = (file: File) => Promise<{ noteId: string }>;
+export type RequestUploadAudio = (
+  file: File,
+  durationSeconds?: number | null,
+) => Promise<{ noteId: string }>;
 
-/** Browser-side caller for `POST /api/notes/upload`. */
-export const requestUploadAudio: RequestUploadAudio = async (file) => {
+/**
+ * Browser-side caller for `POST /api/notes/upload`. `durationSeconds`, when
+ * known (see `readAudioDuration` in upload-audio-button.tsx), is stored on
+ * the note immediately so the processing view can show a real ETA instead
+ * of a generic "this takes a while" message.
+ */
+export const requestUploadAudio: RequestUploadAudio = async (file, durationSeconds) => {
   const form = new FormData();
   form.append("file", file, file.name);
+  if (typeof durationSeconds === "number" && Number.isFinite(durationSeconds)) {
+    form.append("durationSeconds", String(Math.round(durationSeconds)));
+  }
 
   let response: Response;
   try {

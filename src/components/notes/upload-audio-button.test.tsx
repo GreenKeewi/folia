@@ -39,10 +39,16 @@ describe("UploadAudioButton", () => {
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, mp3File());
 
-    await waitFor(() => {
-      expect(requestUpload).toHaveBeenCalledOnce();
-      expect(push).toHaveBeenCalledWith("/notes/note-42");
-    });
+    // jsdom never fires loadedmetadata/error for a fake blob: URL, so
+    // readAudioDuration() only resolves via its own short internal timeout
+    // — give this a slightly longer waitFor budget to cover that.
+    await waitFor(
+      () => {
+        expect(requestUpload).toHaveBeenCalledOnce();
+        expect(push).toHaveBeenCalledWith("/notes/note-42");
+      },
+      { timeout: 2000 },
+    );
   });
 
   it("shows a clear error and does not upload for an unsupported file type", async () => {
@@ -72,10 +78,13 @@ describe("UploadAudioButton", () => {
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, mp3File());
 
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Storage is unavailable.");
-      expect(button).not.toBeDisabled();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole("alert")).toHaveTextContent("Storage is unavailable.");
+        expect(button).not.toBeDisabled();
+      },
+      { timeout: 2000 },
+    );
     expect(push).not.toHaveBeenCalled();
   });
 });
