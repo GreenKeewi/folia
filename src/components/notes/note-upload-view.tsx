@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
@@ -13,6 +13,14 @@ import {
 import type { NoteDetail } from "@/lib/notes/types";
 
 const POLL_INTERVAL_MS = 2500;
+/**
+ * If a note is still "processing" past this point, something's genuinely
+ * stuck (e.g. the server restarted/redeployed mid-job — Next's `after()`
+ * isn't durable across that) rather than just a slow file. Without an
+ * escape hatch here the user is stuck watching a spinner forever with no
+ * way out, since retry/delete otherwise only render for `status: "failed"`.
+ */
+const STALL_THRESHOLD_SECONDS = 5 * 60;
 
 /**
  * Rough ETA heuristic: Groq's Whisper transcription runs far faster than
@@ -57,11 +65,6 @@ export function NoteUploadView({ note }: { note: NoteDetail }) {
   const [retrying, setRetrying] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-  const statusRef = useRef(status.status);
-  useEffect(() => {
-    statusRef.current = status.status;
-  }, [status.status]);
 
   useEffect(() => {
     if (status.status !== "processing") return;
@@ -128,32 +131,42 @@ export function NoteUploadView({ note }: { note: NoteDetail }) {
     }
   };
 
+  const stalled = status.status === "processing" && elapsedSeconds >= STALL_THRESHOLD_SECONDS;
+
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col px-6 pb-40 pt-10 sm:pt-16">
       <AppHeader />
 
-      {status.status === "failed" ? (
+      {status.status === "failed" || stalled ? (
         <div className="folia-rise mt-24 sm:mt-28">
           <div
             role="alert"
             className="mx-auto max-w-md rounded-2xl border border-red-200 bg-red-50/70 p-6 text-center"
           >
-            <p className="font-serif text-xl text-red-900">This upload didn&apos;t finish.</p>
+            <p className="font-serif text-xl text-red-900">
+              {stalled
+                ? "This is taking much longer than expected."
+                : "This upload didn’t finish."}
+            </p>
             <p className="mt-2 text-sm text-red-800">
-              {status.processingError ?? "Something went wrong while processing this file."}
+              {stalled
+                ? "Something likely interrupted processing. You can delete this note and try uploading again."
+                : (status.processingError ?? "Something went wrong while processing this file.")}
             </p>
             {actionError && (
               <p className="mt-2 text-sm text-red-800">{actionError}</p>
             )}
             <div className="mt-5 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleRetry}
-                disabled={retrying || deleting}
-                className="rounded-full bg-red-800 px-5 py-2 text-sm font-medium text-white transition-colors duration-200 ease-out hover:bg-red-900 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {retrying ? "Retrying…" : "Try again"}
-              </button>
+              {!stalled && (
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  disabled={retrying || deleting}
+                  className="rounded-full bg-red-800 px-5 py-2 text-sm font-medium text-white transition-colors duration-200 ease-out hover:bg-red-900 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {retrying ? "Retrying…" : "Try again"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleDelete}

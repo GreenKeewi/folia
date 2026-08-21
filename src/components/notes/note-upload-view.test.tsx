@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import type { NoteDetail } from "@/lib/notes/types";
 
 const push = vi.fn();
@@ -66,5 +66,30 @@ describe("NoteUploadView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Transcription timed out.");
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
     expect(screen.queryByText(/usually takes|can take a little while/i)).not.toBeInTheDocument();
+  });
+
+  it("offers an escape hatch (delete, no retry) if still processing well past the expected time", () => {
+    vi.useFakeTimers();
+    try {
+      render(<NoteUploadView note={note()} />);
+
+      // Still processing normally before the stall threshold.
+      act(() => {
+        vi.advanceTimersByTime(60 * 1000);
+      });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+      // Past the 5-minute stall threshold with no status change.
+      act(() => {
+        vi.advanceTimersByTime(5 * 60 * 1000);
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent(/taking much longer than expected/i);
+      // Retry isn't valid server-side for a still-"processing" note (only
+      // "failed" notes can be retried) — only delete should be offered.
+      expect(screen.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /delete note/i })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

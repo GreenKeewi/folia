@@ -71,6 +71,7 @@ export async function POST(
       supabase,
       userId: user.id,
       noteId,
+      audioPath: row.audio_url as string,
       transcriptPromise,
       subjectsPromise,
     }),

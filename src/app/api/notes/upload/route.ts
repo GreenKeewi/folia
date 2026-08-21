@@ -162,6 +162,7 @@ export async function POST(request: Request) {
       supabase,
       userId: user.id,
       noteId,
+      audioPath: path,
       transcriptPromise,
       subjectsPromise,
     }),
@@ -174,6 +175,8 @@ interface ProcessUploadInput {
   supabase: SupabaseClient;
   userId: string;
   noteId: string;
+  /** Storage path already written by setNoteAudioPath — must be re-passed to saveFinalizedNote, which writes its own `audioUrl` (defaulting to null) and would otherwise silently null out the path just set. */
+  audioPath: string;
   /** Already in flight — started alongside the storage write (or, on retry, the storage download) so it isn't paid for serially. */
   transcriptPromise: Promise<string>;
   subjectsPromise: Promise<string[]>;
@@ -190,6 +193,7 @@ export async function processUpload({
   supabase,
   userId,
   noteId,
+  audioPath,
   transcriptPromise,
   subjectsPromise,
 }: ProcessUploadInput): Promise<void> {
@@ -217,6 +221,7 @@ export async function processUpload({
       blocks: [],
       finalizedNote,
       noteId,
+      audioUrl: audioPath,
     });
 
     const { error } = await supabase

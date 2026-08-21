@@ -30,12 +30,15 @@ export const AUDIO_FILE_PICKER_ACCEPT = [
 ].join(",");
 
 /**
- * Uploaded files go through our own server rather than straight to Storage
- * (so we can transcribe them), so the cap here is an abuse/broken-request
- * guard on the request body, not a content-length policy — there is no
- * duration cap for uploads, unlike live recording.
+ * This project's Supabase Storage tier caps individual objects at 50MB
+ * (confirmed via the project's storage config; matches `MAX_RECORDING_BYTES`
+ * in src/lib/audio/upload.ts for the same reason) — the `note-audio` bucket
+ * has no override, so it inherits that project-wide limit. Validating
+ * against a higher number here would accept a file our own validation
+ * "approved" only to have the actual Storage write reject it, so this must
+ * track the real Storage limit, not an arbitrary abuse guard.
  */
-export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export interface AudioFileValidation {
   ok: boolean;
