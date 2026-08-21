@@ -144,7 +144,7 @@ function NoteCard({
         className="group flex h-full flex-col rounded-2xl border border-border-default bg-canvas-raised p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sage-200 hover:shadow-[0_2px_4px_rgba(28,25,23,0.04),0_12px_28px_-12px_rgba(63,83,59,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-600 active:scale-[0.99]"
       >
         <div className="flex items-start justify-between gap-3">
-          <p className="font-serif text-lg leading-snug text-stone-900">
+          <p className="line-clamp-2 min-w-0 break-words font-serif text-lg leading-snug text-stone-900">
             {note.title || "Untitled note"}
           </p>
           <NoteWaveform seed={note.id} />
