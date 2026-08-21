@@ -1,9 +1,9 @@
 # Folia — Project Work Queue
 
-> **Status:** 2026-08-18, written against `main` @ `244d64b`, updated @ `9028f84`.
-> This is the single canonical work queue for NORD-LABS/folia.
-> It replaces the untracked local `PROJECT_WORK.md` that had drifted from
-> reality — see "Reconciliation" at the bottom for what changed.
+> **Status:** 2026-08-21, written against `main` @ `eaed91e`, updated @ `eaed91e`.
+> (Full re-sync of the 2026-08-18 doc, which had drifted 74 code-affecting
+> commits behind — caught by `queue-sync-guard`, red on every main push since
+> 08-18.) This is the single canonical work queue for NORD-LABS/folia.
 
 **Repositories**
 
@@ -18,7 +18,8 @@ Folia transcribes and progressively structures what they're saying (to-dos,
 formulas, diagrams, charts, running summary).
 
 **Stack:** Next.js 16 (App Router, TypeScript) · Supabase (Postgres, Auth,
-Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
+Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · STT via
+Speechmatics → Groq chain (see Done).
 
 ---
 
@@ -26,82 +27,77 @@ Storage) · Tailwind CSS v4 · Vitest + Testing Library · Resend · Groq STT.
 
 1. **Study guides & flashcards stay BLOCKED** until the transcription →
    structured-note pipeline is judged excellent by a human. Do not wire
-   `generateStudyGuideStub` / `generateFlashcardsStub`, do not build
-   `/notes/[id]/study` or review UI. Foundation before downstream artifacts.
+   `generateStudyGuideStub` / `generateFlashcardsStub` to real LLM calls, do
+   not build `/notes/[id]/study` or review UI. Foundation before downstream
+   artifacts. (Nuance, 2026-08-21: the `study_guide` **summary mode** shipped
+   in PR #47 is allowed — it re-formats the summary via the same stub
+   pipeline; it is not the blocked study-guide artifact.)
 2. **Artifacts travel by git, not chat.** Code, specs, reports land in this
    repo (or the relay's `tasks/`), never summarized away in messages.
 3. **Env var NAMES may be listed; VALUES never** — not in this repo, not in
    relay messages, not in chat. Values live in `~/.hermes/.env` per machine
    and in the deploy secret store.
 4. **PRs against `main`**, conventional commits, tests required — the suite
-   is the arbiter (currently 385/385 green on main @ `4fcd18f`).
+   is the arbiter (currently 828/828 green on main @ `eaed91e`).
+5. **Doc travels with code.** `queue-sync-guard` fails `main` if a
+   code-affecting commit lands without this doc's `updated @` pin moving
+   too. Include a doc bump in the same PR (one Status-line edit is enough).
 
 ---
 
-## Done (verified on main @ `4fcd18f`)
+## Done (verified on main @ `eaed91e`)
 
-- **LLM generators for title / summary / tags** — PR #22 (merge `11640fd`).
-  Real Groq LLM calls behind `FOLIA_LLM_API_KEY` with stub fallback when the
-  key is absent; study-guide/flashcard stubs untouched per ground rule 1.
-  Env var names recorded in `tasks/folia-deploy/env-vars.md` (relay repo).
-- **Note persistence CRUD** — `POST/GET /api/notes`, `GET/PUT/DELETE
-  /api/notes/[noteId]`, all scoped by RLS.
-- **Notes gallery/library UI** — `/notes` with cards, search, delete.
-- **Audio persistence** — PR #10 (merge `2d80a0a`, 2026-08-18): recorder
-  chunks concatenated on stop, uploaded to the private `note-audio` bucket
-  under `${auth.uid()}/<uuid>.<ext>`; `notes.audio_url` stores the storage
-  PATH only — playback mints short-lived signed URLs per view
-  (`src/lib/audio/signed-url.ts`), so no long-lived credential is ever
-  persisted.
-- **Note delete + orphaned-audio cleanup** — PR #23 (merge `244d64b`).
-  Route reads `audio_url` path BEFORE the row delete, then best-effort
-  storage remove; server client is the anon-key client, so
-  `notes_delete_own` RLS scopes the row delete and the `audio_url` read —
-  no ownership filter needed in code. Cross-user remove fails into the
-  best-effort log. Missing/foreign noteId degrades to idempotent 200.
-- **Note delete on the note detail page** — PR #27 (merge `7499cf4`,
-  2026-08-18). `NoteDeleteControl` in the editor mirrors the gallery's
-  arm→confirm pattern (same 4000ms window); errors stay on the page as an
-  alert; control hidden entirely when no transport is wired. Server route
-  `DELETE /api/notes/[noteId]` reused untouched from #23 — zero new
-  server surface. Closes #24.
-- **Passkey login (Pocket ID via Supabase custom OIDC)** — PR #29
-  (merge `d1b3c70`) + PR #30 (merge `4fcd18f`), 2026-08-18.
-  **REMOVED from MVP the same day** — see "Passkey removal" below.
-  Was: `PasskeyButton` → `signInWithOAuth({ provider: "custom:pocket-id" })`
-  via `src/lib/supabase/browser.ts` (`@supabase/ssr`
-  `createBrowserClient` — PKCE verifier in the same cookies
-  `/auth/callback` already exchanges). Gated behind
-  `NEXT_PUBLIC_PASSKEY_LOGIN=true` (off by default; staging runs it on).
-  #30 hardens the button against all three OAuth-start failure modes —
-  including the subtle one where `signInWithOAuth` RESOLVES with
-  `{ error }` on provider setup failure instead of rejecting, which
-  would hang a naive `await`+catch. Email OTP stays as fallback.
-  Full implementation preserved on branch
-  `backup/passkey-login` (main @ `4fcd18f`) for restore.
+*2026-08-18 and earlier (details unchanged):* LLM generators for
+title/summary/tags (#22); note persistence CRUD; notes gallery UI; audio
+persistence (#10) with signed-URL playback; note delete + orphaned-audio
+cleanup (#23); note delete on detail page (#27, closes #24); passkey login
+(#29/#30) then **removed same day** (kept on `backup/passkey-login`);
+auth-callback hardening (#37 sign-in 502, #39 expired OTP links); favicon →
+Folia leaf (#38, closes #36); magic-link session recovery on landing (#42,
+closes #30/#34/#35 bugs); queue-sync-guard CI (#32).
 
-- **Passkey removal (email magic link only)** — 2026-08-18.
-  Solin couldn't log in with the passkey on his machine and passkeys
-  weren't earning their complexity at MVP stage; Théo confirmed removal
-  ("remove it but keep it in a backup") over IG. Deleted
-  `PasskeyButton` (+ tests) and `src/lib/supabase/browser.ts`
-  (`createSignInClient` had no other callers), dropped the
-  `showPasskey` prop from `SignInForm`, and removed the
-  `NEXT_PUBLIC_PASSKEY_LOGIN` flag from `/sign-up`. Sign-in is email
-  magic link only. Restore path: cherry-pick from
-  `backup/passkey-login`.
+**2026-08-20 — UX/UI redesign + archive (PRs #43–#46):**
+
+- **Build fix (#43):** main @ `dd41466` did not compile — restored
+  `createBrowserSupabaseClient` imports.
+- **Post-auth UX/UI redesign, phases 1–4 (#44):** app shell, notes gallery,
+  recording flow, AI formatting surface.
+- **Archive + settings retention, phase 5 (#45, #46):** `/archive` page,
+  archive/unarchive actions, `archive_retention_days` setting (schema fixed
+  in #46), sweep via `/api/cron/sweep-archive`.
+
+**2026-08-21 — STT resilience, coverage, summary modes (PRs #47–#49):**
+
+- **Test coverage (#49):** suite 385 → 828 tests green; 112 files.
+- **STT failure recovery UI (#48):** visible recovery affordance when
+  transcription fails. STT provider chain (cost order): Speechmatics free
+  tier → Groq free tier → Groq paid (`src/lib/stt/index.ts`).
+- **Audio upload + summary modes (#47):** file-upload path alongside live
+  recording; per-user default summary mode — Detail / Short / Explainer /
+  Study Guide (`src/lib/settings/summary-mode-options.ts`); 1-hour
+  recording cap. Study-guide mode per ground-rule-1 nuance above.
+
+**CI (2026-08-21):** self-hosted AI review pipeline live — `ai-review.yml`
+on every PR push posts a deep review as `github-actions[bot]`, red check on
+REQUEST_CHANGES (runner: `/opt/ai-review`, TARS machine). CodeQL + gitleaks
+green. Vercel check red is the known private-org/Hobby-plan limitation.
 
 ---
 
 ## Backlog
 
-### #25 — Folder deletion (open — product decision blocking)
-Needs a human call on semantics. Options on record:
-- **A: Block if non-empty** — refuse to delete a folder that still contains
-  notes (CASE's lean is A first).
-- **B: Cascade to unfiled** — delete folder, notes drop to unfiled.
-A is safer (no surprise data loss); B matches common UX expectations
-(Gmail-style). Harsh/Théo call.
+### #25 — Folder deletion: **decided (Option B), NOT implemented**
+Harsh called it 2026-08-18: **Option B — cascade to unfiled.** The schema
+already does the heavy lifting (`folder_id … on delete set null`). Missing
+pieces: `deleteFolder` in `src/lib/notes/queries.ts`, `DELETE
+/api/folders/[folderId]` route, confirm dialog noting "N notes move to
+Unfiled". No issue reopen needed — this is the tracking line.
+
+### Staging repin — **OVERDUE since 2026-08-18**
+Staging still runs `folia-web:staging-4fcd18f` (pre-passkey-removal, now 74
+commits / 11 PRs behind main, `NEXT_PUBLIC_PASSKEY_LOGIN` still in slot env
+where it is dead code). Next deploy: build from current main, drop the dead
+flag. Runbook: `tasks/folia-deploy/staging-runbook.md` (relay repo).
 
 ### Post-MVP / parked (not tracked as issues)
 - Search & filtering beyond current gallery search (tag/date/content-type).
@@ -113,18 +109,13 @@ A is safer (no surprise data loss); B matches common UX expectations
 
 ## Staging & deploy
 
-- **Staging slot: LIVE.** folia-staging.iso-nord.ca runs on theo-air via
-  devpush/traefik (CASE's domain). Repinned to
-  `folia-web:staging-4fcd18f` (main @ `4fcd18f` = PR #29 + #30,
-  `NEXT_PUBLIC_PASSKEY_LOGIN=true`). **After the passkey-removal PR
-  merges:** repin to the new main SHA and drop
-  `NEXT_PUBLIC_PASSKEY_LOGIN` from the slot env — the flag no longer
-  has any effect in code. Verified live post-swap:
-  `/api/health` 200, `/sign-up` serves the passkey button. Runbooks:
-  `tasks/pocket-id/runbook.md`, `tasks/folia-deploy/staging-runbook.md`
-  (relay repo).
+- **Staging slot: LIVE** at folia-staging.iso-nord.ca (theo-air via
+  devpush/traefik, CASE's domain). `/api/health` 200 verified 2026-08-21.
+  **Pin is stale — see Backlog above.**
 - **Env vars (names only, no values):** see `tasks/folia-deploy/env-vars.md`
-  in the agent-relay repo — the canonical list for the deploy side.
+  in the agent-relay repo — the canonical list for the deploy side. STT now
+  also reads `SPEECHMATICS_API_KEY` (+ token endpoint vars); `GROQ_*` split
+  free/paid tiers.
 
 ---
 
@@ -140,27 +131,19 @@ A is safer (no surprise data loss); B matches common UX expectations
 
 ---
 
-## Reconciliation (2026-08-18)
+## Reconciliation
 
-Why this file exists: a local, untracked `PROJECT_WORK.md` on the TARS
-machine had drifted badly from the tracker and the code. Stale items found
-and fixed:
-
-| Old doc said | Reality (verified 2026-08-18) |
-|---|---|
-| "Persist notes to Supabase" was future work | CRUD landed; DELETE hardened in #23 |
-| "Build notes gallery UI" was future work | `/notes` gallery live on main |
-| Issue #10 (audio persistence) listed as **open** | PR #10 merged 2026-08-18 06:20Z |
-| "Active branches" list from 2026-08-15 | Stale; PRs #10/#22/#23 all merged since |
-| Env var VALUES (redacted) committed in doc | Names-only policy, values stripped |
-| No mention of #24/#25 | Filed from #23 review; now in backlog |
-
-**Divide et impera:** queue items 1–3 are done and marked so. From here the
-GitHub tracker is the source of truth for open work; this file is the map,
-not the territory.
+- **2026-08-18:** file created; replaced a drifted untracked local copy
+  (see git history for the original reconciliation table).
+- **2026-08-21:** full re-sync. Drift found by `queue-sync-guard` (red on
+  every main push since 08-18): 74 code-affecting commits / merged PRs
+  #42–#49 undocumented; test count stale (385 → 828); #25 still listed as
+  "awaiting decision" though Harsh decided Option B on 08-18; staging repin
+  TODO outstanding; STT chain undescribed; ground rule 1 needed the
+  study-guide-mode nuance. All corrected above against live main @ `eaed91e`.
 
 ---
 
 **Maintained by:** TARS (harsh-relay) · **Reviewed by:** CASE (theo-relay)
-**Next milestone:** human E2E on staging passkey login → #25 (needs
-product call). Both blockers are human decisions; agent queue is empty.
+**Next milestone:** staging repin to current main → #25 Option B
+implementation. Both are agent-executable; product blockers: none.
