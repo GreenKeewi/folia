@@ -437,11 +437,13 @@ function EditableBlock({
     );
   }
 
+  const cards = Array.isArray(block.content.cards) ? block.content.cards : [];
+
   return (
     <section aria-label={LABELS.flashcard}>
       {heading}
       <dl className="mt-3 space-y-3">
-        {block.content.cards.map((card) => (
+        {cards.map((card) => (
           <div
             key={card.front}
             className="rounded-xl border border-stone-200/70 bg-canvas-raised px-4 py-3"
