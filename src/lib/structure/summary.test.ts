@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSummaryScheduler, summarizeStub } from "./summary";
+import { createSummaryScheduler, summarizeLive, summarizeStub } from "./summary";
 
 /** Long enough to clear the scheduler's minimum-words threshold. */
 const longTranscript = (suffix = "") =>
@@ -150,5 +150,53 @@ describe("summarizeStub", () => {
 
   it("returns an empty string for an empty transcript", async () => {
     expect(await summarizeStub("   ")).toBe("");
+  });
+});
+
+describe("summarizeLive", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("posts the transcript and returns the server's summary", async () => {
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toBe("/api/notes/live-summary");
+      expect(JSON.parse(String(init?.body))).toEqual({ transcript: "hello world" });
+      return new Response(JSON.stringify({ summary: "the gist" }), { status: 200 });
+    });
+    globalThis.fetch = fetchImpl as unknown as typeof fetch;
+
+    expect(await summarizeLive("hello world")).toBe("the gist");
+  });
+
+  it("falls back to the extractive stub when the request fails", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new Error("network down");
+    }) as unknown as typeof fetch;
+
+    expect(await summarizeLive("One thing. Two things.")).toBe(
+      await summarizeStub("One thing. Two things."),
+    );
+  });
+
+  it("falls back to the extractive stub on a non-OK response", async () => {
+    globalThis.fetch = vi.fn(
+      async () => new Response("boom", { status: 500 }),
+    ) as unknown as typeof fetch;
+
+    expect(await summarizeLive("One thing. Two things.")).toBe(
+      await summarizeStub("One thing. Two things."),
+    );
+  });
+
+  it("falls back to the extractive stub when the response body is malformed", async () => {
+    globalThis.fetch = vi.fn(
+      async () => new Response("not json", { status: 200 }),
+    ) as unknown as typeof fetch;
+
+    expect(await summarizeLive("One thing. Two things.")).toBe(
+      await summarizeStub("One thing. Two things."),
+    );
   });
 });

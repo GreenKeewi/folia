@@ -9,7 +9,9 @@ function baseFinalizedNote(overrides: Partial<FinalizedNote> = {}): FinalizedNot
     tags: ["oceanography", "physics"],
     todos: [{ text: "Read chapter 4", done: false, mergedFrom: ["raw-1"] }],
     educational: { isEducational: true, score: 1, signals: [], counterSignals: [] },
-    studyGuide: null,
+    studyGuide: {
+      sections: [{ heading: "Key concepts", points: ["Tides follow the moon."] }],
+    },
     flashcards: [{ front: "What causes tides?", back: "The moon's gravity." }],
     errors: [],
     ...overrides,
@@ -80,15 +82,46 @@ describe("saveFinalizedNote", () => {
     expect(result.warnings).toHaveLength(0);
 
     const types = supabase.insertedBlocks.map((b) => (b as { type: string }).type);
-    expect(types).toEqual(["transcript", "summary", "todo", "formula", "flashcard"]);
+    expect(types).toEqual([
+      "transcript",
+      "summary",
+      "todo",
+      "formula",
+      "summary",
+      "flashcard",
+    ]);
 
     const orders = supabase.insertedBlocks.map((b) => (b as { order: number }).order);
-    expect(orders).toEqual([0, 1, 2, 3, 4]);
+    expect(orders).toEqual([0, 1, 2, 3, 4, 5]);
+
+    const studyGuideBlock = supabase.insertedBlocks[4] as {
+      type: string;
+      content: { heading?: string; sections?: unknown };
+    };
+    expect(studyGuideBlock.content.heading).toBe("Study guide");
+    expect(studyGuideBlock.content.sections).toEqual([
+      { heading: "Key concepts", points: ["Tides follow the moon."] },
+    ]);
 
     expect(supabase.insertedTags).toEqual([
       { note_id: "note-1", label: "oceanography" },
       { note_id: "note-1", label: "physics" },
     ]);
+  });
+
+  it("omits the study guide block when there is no study guide", async () => {
+    const supabase = mockSupabase();
+
+    await saveFinalizedNote(supabase as never, {
+      userId: "user-1",
+      transcript: "hello world",
+      blocks: [],
+      finalizedNote: baseFinalizedNote({ studyGuide: null, flashcards: null }),
+    });
+
+    const types = supabase.insertedBlocks.map((b) => (b as { type: string }).type);
+    expect(types).not.toContain("flashcard");
+    expect(types.filter((t) => t === "summary")).toHaveLength(1);
   });
 
   it("throws SaveNoteError when the note insert fails", async () => {
@@ -145,6 +178,7 @@ describe("saveFinalizedNote", () => {
         todos: [],
         tags: [],
         flashcards: null,
+        studyGuide: null,
         summary: null,
       }),
     });

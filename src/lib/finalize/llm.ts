@@ -1,11 +1,13 @@
 import {
+  generateFlashcardsStub,
+  generateStudyGuideStub,
   generateSummaryStub,
   generateTagsStub,
   generateTitleStub,
   type Generator,
 } from "./generators";
 import type { FinalizeOverrides } from "./pipeline";
-import type { FinalizeInput } from "./types";
+import type { FinalizeInput, Flashcard, StudyGuide } from "./types";
 
 /**
  * LLM-backed artifact generators for the finalization pass.
@@ -74,6 +76,21 @@ const TAGS_INSTRUCTION =
   `List 3-${MAX_TAGS} short topical tags for this transcript. ` +
   "Separate tags with commas. One line: no numbering, no hash symbols.";
 
+const MAX_STUDY_GUIDE_SECTIONS = 4;
+const MAX_STUDY_GUIDE_POINTS = 6;
+const MAX_FLASHCARDS = 8;
+
+const STUDY_GUIDE_INSTRUCTION =
+  `Write a study guide with 2-${MAX_STUDY_GUIDE_SECTIONS} sections covering this transcript, ` +
+  `each with up to ${MAX_STUDY_GUIDE_POINTS} short bullet points. ` +
+  "Respond with ONLY a JSON object of this exact shape, no markdown fences, no prose: " +
+  '{"sections":[{"heading":"string","points":["string"]}]}';
+
+const FLASHCARDS_INSTRUCTION =
+  `Write ${MAX_FLASHCARDS} question/answer flashcards covering the key facts and concepts ` +
+  "in this transcript. Respond with ONLY a JSON array of this exact shape, no markdown " +
+  'fences, no prose: [{"front":"string","back":"string"}]';
+
 /**
  * Returns the overrides for `finalizeNote`: LLM-backed title, summary and
  * tags when a Groq key is configured, `{}` (pure stubs) otherwise. Each
@@ -92,6 +109,8 @@ export function resolveFinalizeOverrides(
     generateTitle: withFallback(generateTitleWithLlm, generateTitleStub),
     generateSummary: withFallback(generateSummaryWithLlm, generateSummaryStub),
     generateTags: withFallback(generateTagsWithLlm, generateTagsStub),
+    generateStudyGuide: withFallback(generateStudyGuideWithLlm, generateStudyGuideStub),
+    generateFlashcards: withFallback(generateFlashcardsWithLlm, generateFlashcardsStub),
   };
 
   async function complete(instruction: string, input: FinalizeInput) {
@@ -192,6 +211,80 @@ export function resolveFinalizeOverrides(
     }
     return tags;
   }
+
+  async function generateStudyGuideWithLlm(input: FinalizeInput): Promise<StudyGuide> {
+    const raw = await complete(STUDY_GUIDE_INSTRUCTION, input);
+    const parsed = parseJson(raw);
+
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !Array.isArray((parsed as { sections?: unknown }).sections)
+    ) {
+      throw new Error("Generation model returned an invalid study guide.");
+    }
+
+    const sections = (parsed as { sections: unknown[] }).sections
+      .map((section) => {
+        if (typeof section !== "object" || section === null) return null;
+        const heading = String((section as { heading?: unknown }).heading ?? "").trim();
+        const rawPoints = (section as { points?: unknown }).points;
+        if (!heading || !Array.isArray(rawPoints)) return null;
+
+        const points = rawPoints
+          .map((point) => (typeof point === "string" ? point.trim() : ""))
+          .filter(Boolean)
+          .slice(0, MAX_STUDY_GUIDE_POINTS);
+        if (points.length === 0) return null;
+
+        return { heading, points };
+      })
+      .filter((section): section is { heading: string; points: string[] } => section !== null)
+      .slice(0, MAX_STUDY_GUIDE_SECTIONS);
+
+    if (sections.length === 0) {
+      throw new Error("Generation model returned an empty study guide.");
+    }
+    return { sections };
+  }
+
+  async function generateFlashcardsWithLlm(input: FinalizeInput): Promise<Flashcard[]> {
+    const raw = await complete(FLASHCARDS_INSTRUCTION, input);
+    const parsed = parseJson(raw);
+
+    if (!Array.isArray(parsed)) {
+      throw new Error("Generation model returned invalid flashcards.");
+    }
+
+    const cards: Flashcard[] = parsed
+      .map((card) => {
+        if (typeof card !== "object" || card === null) return null;
+        const front = String((card as { front?: unknown }).front ?? "").trim();
+        const back = String((card as { back?: unknown }).back ?? "").trim();
+        if (!front || !back) return null;
+        return { front, back };
+      })
+      .filter((card): card is Flashcard => card !== null)
+      .slice(0, MAX_FLASHCARDS);
+
+    if (cards.length === 0) {
+      throw new Error("Generation model returned no usable flashcards.");
+    }
+    return cards;
+  }
+}
+
+/**
+ * Models routinely wrap JSON answers in a markdown code fence despite being
+ * told not to; strip one off before parsing. Throws (rather than returning
+ * `null`) on anything unparseable so callers can rely on `withFallback`.
+ */
+function parseJson(raw: string): unknown {
+  const fenced = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "");
+  return JSON.parse(fenced);
 }
 
 function withFallback<T>(llm: Generator<T>, stub: Generator<T>): Generator<T> {

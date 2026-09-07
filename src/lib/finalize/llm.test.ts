@@ -4,6 +4,8 @@ import {
   MAX_TRANSCRIPT_CHARS,
 } from "./llm";
 import {
+  generateFlashcardsStub,
+  generateStudyGuideStub,
   generateSummaryStub,
   generateTagsStub,
   generateTitleStub,
@@ -52,10 +54,134 @@ describe("resolveFinalizeOverrides", () => {
     const overrides = resolveFinalizeOverrides({ apiKey: "test-key" });
 
     expect(Object.keys(overrides).sort()).toEqual([
+      "generateFlashcards",
+      "generateStudyGuide",
       "generateSummary",
       "generateTags",
       "generateTitle",
     ]);
+  });
+});
+
+const STUDY_GUIDE_JSON = JSON.stringify({
+  sections: [
+    { heading: "Key concepts", points: ["A derivative is a rate of change."] },
+    { heading: "Why it matters", points: ["It gives the slope of the tangent line."] },
+  ],
+});
+
+const FLASHCARDS_JSON = JSON.stringify([
+  { front: "What is a derivative?", back: "The instantaneous rate of change of a function." },
+  { front: "What is the derivative of x^2?", back: "2x." },
+]);
+
+describe("LLM study guide and flashcards", () => {
+  it("parses a JSON study guide from the model", async () => {
+    const { fetchImpl } = recordingFetch(STUDY_GUIDE_JSON);
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const guide = await overrides.generateStudyGuide!(LECTURE);
+
+    expect(guide.sections).toEqual([
+      { heading: "Key concepts", points: ["A derivative is a rate of change."] },
+      { heading: "Why it matters", points: ["It gives the slope of the tangent line."] },
+    ]);
+  });
+
+  it("strips a markdown code fence around the study guide JSON", async () => {
+    const { fetchImpl } = recordingFetch("```json\n" + STUDY_GUIDE_JSON + "\n```");
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const guide = await overrides.generateStudyGuide!(LECTURE);
+
+    expect(guide.sections.length).toBe(2);
+  });
+
+  it("falls back to the stub when the study guide JSON is malformed", async () => {
+    const { fetchImpl } = recordingFetch("not json");
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const guide = await overrides.generateStudyGuide!(LECTURE);
+
+    expect(guide).toEqual(await generateStudyGuideStub(LECTURE));
+  });
+
+  it("falls back to the stub when the study guide has no sections", async () => {
+    const { fetchImpl } = recordingFetch(JSON.stringify({ sections: [] }));
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const guide = await overrides.generateStudyGuide!(LECTURE);
+
+    expect(guide).toEqual(await generateStudyGuideStub(LECTURE));
+  });
+
+  it("parses a JSON flashcard array from the model", async () => {
+    const { fetchImpl } = recordingFetch(FLASHCARDS_JSON);
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const cards = await overrides.generateFlashcards!(LECTURE);
+
+    expect(cards).toEqual([
+      { front: "What is a derivative?", back: "The instantaneous rate of change of a function." },
+      { front: "What is the derivative of x^2?", back: "2x." },
+    ]);
+  });
+
+  it("drops malformed flashcard entries and keeps the valid ones", async () => {
+    const messy = JSON.stringify([
+      { front: "Valid front", back: "Valid back" },
+      { front: "", back: "Missing front" },
+      { front: "Missing back" },
+      "not an object",
+    ]);
+    const { fetchImpl } = recordingFetch(messy);
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const cards = await overrides.generateFlashcards!(LECTURE);
+
+    expect(cards).toEqual([{ front: "Valid front", back: "Valid back" }]);
+  });
+
+  it("falls back to the stub when the flashcards JSON is malformed", async () => {
+    const { fetchImpl } = recordingFetch("not json");
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const cards = await overrides.generateFlashcards!(LECTURE);
+
+    expect(cards).toEqual(await generateFlashcardsStub(LECTURE));
+  });
+
+  it("falls back to the stub when the API errors for flashcards", async () => {
+    const fetchImpl = vi.fn(async () => errorResponse(500));
+    const overrides = resolveFinalizeOverrides(
+      { apiKey: "test-key" },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+
+    const cards = await overrides.generateFlashcards!(LECTURE);
+
+    expect(cards).toEqual(await generateFlashcardsStub(LECTURE));
   });
 });
 
