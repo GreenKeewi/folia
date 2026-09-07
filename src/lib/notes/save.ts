@@ -157,6 +157,17 @@ function buildBlockRows({
     }
   }
 
+  // Rides on the `summary` block type rather than a dedicated `study_guide`
+  // type: the `note_blocks.type` check constraint has no such value, and the
+  // note editor already renders a `summary` block with `sections` as a study
+  // guide (see EditableBlock in note-editor.tsx).
+  if (finalizedNote.studyGuide && finalizedNote.studyGuide.sections.length > 0) {
+    push("summary", {
+      heading: "Study guide",
+      sections: finalizedNote.studyGuide.sections,
+    });
+  }
+
   if (finalizedNote.flashcards && finalizedNote.flashcards.length > 0) {
     push("flashcard", { cards: finalizedNote.flashcards });
   }

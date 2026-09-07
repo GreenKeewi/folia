@@ -2,13 +2,12 @@ import { stemWord } from "./text";
 import type { FinalizeInput, Flashcard, StudyGuide } from "./types";
 
 /**
- * Artifact generators for the finalization pass.
- *
- * TODO: wire each of these to a real LLM call. They are extractive placeholders
- * so the pipeline, the educational gate and the API contract can be built and
- * tested with no API keys configured — same approach as `summarizeStub` in
- * `@/lib/structure/summary`. Swap them by passing overrides to `finalizeNote`;
- * the signatures are the contract and do not need to change.
+ * Extractive artifact generators for the finalization pass. This is the
+ * no-key / degraded-mode path: `resolveFinalizeOverrides` in `./llm` swaps
+ * these for real LLM-backed generators when a Groq key is configured, and
+ * falls back to each stub individually on any failure — same approach as
+ * `summarizeStub` in `@/lib/structure/summary`. The signatures here are the
+ * contract and do not need to change when swapped.
  */
 
 export type Generator<T> = (input: FinalizeInput) => Promise<T>;

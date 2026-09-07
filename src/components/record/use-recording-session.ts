@@ -22,6 +22,7 @@ import {
 } from "@/lib/structure/transcript";
 import {
   createSummaryScheduler,
+  summarizeLive as defaultSummarize,
   type Summarize,
 } from "@/lib/structure/summary";
 import { detectTodos } from "@/lib/structure/todos";
@@ -270,7 +271,7 @@ export function useRecordingSession(
     const {
       providers = defaultSttProviders(),
       startRecorder = defaultStartRecorder,
-      summarize,
+      summarize = defaultSummarize,
       summaryDebounceMs,
     } = optionsRef.current;
 

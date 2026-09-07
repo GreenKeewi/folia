@@ -26,6 +26,41 @@ const DEFAULT_MIN_WORDS = 25;
  * useful with no API keys configured; swap it for a hosted call by passing
  * `summarize` — the scheduler's triggering contract does not change.
  */
+/**
+ * Browser-side caller for `POST /api/notes/live-summary`, which regenerates
+ * the recording screen's live summary via the same Groq-backed generator the
+ * finalization pass uses (server-side only — no key ever reaches the
+ * client). Falls back to `summarizeStub` on any network or server failure,
+ * so a flaky call degrades to the extractive summary instead of surfacing an
+ * error mid-recording; `createSummaryScheduler`'s own retry-on-next-push
+ * behavior only kicks in for errors this function lets through, which is
+ * none of them by design.
+ */
+export const summarizeLive: Summarize = async (transcript) => {
+  try {
+    const response = await fetch("/api/notes/live-summary", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ transcript }),
+    });
+
+    if (!response.ok) return summarizeStub(transcript);
+
+    const body = (await response.json().catch(() => null)) as
+      | { summary?: unknown }
+      | null;
+    const summary = body?.summary;
+    return typeof summary === "string" ? summary : summarizeStub(transcript);
+  } catch {
+    return summarizeStub(transcript);
+  }
+};
+
+/**
+ * Extractive placeholder: the scheduler's default and `summarizeLive`'s own
+ * fallback, so the record screen always has a summary even with no Groq key
+ * configured or when a live call fails.
+ */
 export const summarizeStub: Summarize = async (transcript) => {
   const sentences = transcript
     .split(/(?<=[.!?])\s+/)
