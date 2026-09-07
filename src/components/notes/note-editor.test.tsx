@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NoteEditor } from "./note-editor";
 import type { NoteDetail } from "@/lib/notes/types";
@@ -82,6 +82,45 @@ describe("NoteEditor", () => {
     render(<NoteEditor note={{ ...NOTE, audioUrl: "https://example.com/a.webm" }} />);
 
     expect(screen.getByTestId("audio-player")).toBeInTheDocument();
+  });
+
+  it("highlights the transcript segment matching audio playback position", () => {
+    const twoSegmentNote: NoteDetail = {
+      ...NOTE,
+      audioUrl: "https://example.com/a.webm",
+      blocks: [
+        NOTE.blocks[0],
+        {
+          id: "b3",
+          type: "transcript",
+          order: 1,
+          timestampStart: 12,
+          timestampEnd: 20,
+          content: { text: "The tangent line touches the curve at one point." },
+        },
+        NOTE.blocks[1],
+      ],
+    };
+    render(<NoteEditor note={twoSegmentNote} />);
+
+    const audio = screen.getByTestId("audio-player") as HTMLAudioElement;
+    const firstSegment = screen.getByTestId("transcript-segment-b1");
+    const secondSegment = screen.getByTestId("transcript-segment-b3");
+
+    expect(firstSegment).toHaveAttribute("aria-current", "false");
+    expect(secondSegment).toHaveAttribute("aria-current", "false");
+
+    Object.defineProperty(audio, "currentTime", { value: 6, configurable: true });
+    fireEvent.timeUpdate(audio);
+
+    expect(firstSegment).toHaveAttribute("aria-current", "true");
+    expect(secondSegment).toHaveAttribute("aria-current", "false");
+
+    Object.defineProperty(audio, "currentTime", { value: 15, configurable: true });
+    fireEvent.timeUpdate(audio);
+
+    expect(firstSegment).toHaveAttribute("aria-current", "false");
+    expect(secondSegment).toHaveAttribute("aria-current", "true");
   });
 
   it("edits the title inline and saves it", async () => {
