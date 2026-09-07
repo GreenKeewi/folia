@@ -50,6 +50,42 @@ export function NoteEditor({
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
+
+  // Timestamped transcript segments, in playback order — the segment whose
+  // [timestampStart, timestampEnd) window contains the audio's current
+  // position is the one highlighted and scrolled into view.
+  const transcriptSegments = note.blocks
+    .filter((block) => block.type === "transcript" && block.timestampStart !== null)
+    .sort((a, b) => (a.timestampStart ?? 0) - (b.timestampStart ?? 0));
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || transcriptSegments.length === 0) return;
+
+    const onTimeUpdate = () => {
+      const t = audio.currentTime;
+      let current: NoteBlock | null = null;
+      for (const segment of transcriptSegments) {
+        if ((segment.timestampStart ?? 0) <= t) current = segment;
+        else break;
+      }
+      setActiveBlockId(current ? current.id : null);
+    };
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    return () => audio.removeEventListener("timeupdate", onTimeUpdate);
+    // transcriptSegments is derived fresh each render from `note`, which is
+    // stable for the lifetime of this component instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note.id]);
+
+  useEffect(() => {
+    if (!activeBlockId) return;
+    document
+      .querySelector(`[data-testid="transcript-segment-${activeBlockId}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [activeBlockId]);
 
   useEffect(() => {
     if (!deleteArmed) return;
@@ -193,6 +229,7 @@ export function NoteEditor({
               key={block.id}
               block={block}
               onSeek={seekTo}
+              active={block.id === activeBlockId}
               onSave={
                 onUpdateBlock
                   ? (content) => onUpdateBlock(block.id, content)
@@ -289,10 +326,12 @@ function EditableBlock({
   block,
   onSave,
   onSeek,
+  active,
 }: {
   block: NoteBlock;
   onSave?: (content: Record<string, unknown>) => Promise<void>;
   onSeek: (seconds: number | null) => void;
+  active?: boolean;
 }) {
   const heading = (
     <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-400">
@@ -304,7 +343,13 @@ function EditableBlock({
     return (
       <section aria-label={LABELS.transcript}>
         {heading}
-        <div className="mt-2 flex items-start gap-3">
+        <div
+          data-testid={`transcript-segment-${block.id}`}
+          aria-current={active ? "true" : "false"}
+          className={`mt-2 flex items-start gap-3 rounded-xl px-3 py-2 -mx-3 transition-colors duration-300 ease-out ${
+            active ? "bg-sage-50 ring-1 ring-inset ring-sage-200" : ""
+          }`}
+        >
           {block.timestampStart !== null && (
             <button
               type="button"
